@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0e1421">
+  <title>床头睡眠伴侣</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="mast">
+      <div class="brand"><span class="brand-mark"><span class="moon" aria-hidden="true"></span></span>床头睡眠伴侣</div>
+      <button id="device-button" class="button outline device-button" type="button">设备设置</button>
+    </header>
+    <nav class="nav" aria-label="主导航">
+      <button type="button" id="wake-tab" class="tab selected" aria-controls="wake" aria-current="page">夜醒复睡</button>
+      <button type="button" id="rest-tab" class="tab" aria-controls="rest">小息</button>
+      <button type="button" id="dream-tab" class="tab" aria-controls="dream">梦记</button>
+      <button type="button" id="night-tab" class="tab" aria-controls="night">呼吸记录</button>
+    </nav>
+    <main>
+      <section id="wake" aria-labelledby="wake-title">
+        <div class="wake-hero">
+          <div class="wake-intro">
+            <h1 id="wake-title">夜醒复睡</h1>
+            <p>对机身说「陪我再睡一会儿」，闭着眼也能继续休息。</p>
+            <button type="button" id="rest-resleep" class="button primary main-play"><span aria-hidden="true">▶</span> 模拟语音启动</button>
+            <button type="button" id="rest-stop" class="button outline" hidden>停止播放</button>
+            <p id="guide-status" class="small" role="status"></p>
+          </div>
+        </div>
+        <section class="wake-options" aria-labelledby="choose-guide">
+          <div class="section-title">
+            <h2 id="choose-guide">今晚想听什么？</h2>
+            <span class="subtle small">低音量播放 · 播完自动停止</span>
+          </div>
+          <div class="audio-grid">
+            <button type="button" class="audio-tile" data-guide="resleep" aria-pressed="false">
+              <span class="tile-icon violet" aria-hidden="true">∿</span>
+              <span class="tile-play" aria-hidden="true">▶</span>
+              <strong>轻声陪伴</strong><span class="subtle small">放松肩膀，照自己的节奏呼吸</span><span class="tile-meta">约 25 秒</span>
+            </button>
+            <button type="button" class="audio-tile" data-guide="meditation" aria-pressed="false">
+              <span class="tile-icon blue" aria-hidden="true">♫</span>
+              <span class="tile-play" aria-hidden="true">▶</span>
+              <strong>静坐音乐</strong><span class="subtle small">没有人声的柔和长音</span><span class="tile-meta">5 分钟 · 尾声淡出</span>
+            </button>
+            <button type="button" class="audio-tile" data-guide="sheep" aria-pressed="false">
+              <span class="tile-icon warm" aria-hidden="true">✧</span>
+              <span class="tile-play" aria-hidden="true">▶</span>
+              <strong>轻轻数羊</strong><span class="subtle small">跟着轻声听，记不住也没关系</span><span class="tile-meta">约 1 分钟</span>
+            </button>
+          </div>
+          <details class="options-card">
+            <summary>设置下次听什么</summary>
+            <label class="field" for="guide-preference">「陪我再睡一会儿」默认播放</label>
+            <select id="guide-preference">
+              <option value="resleep">轻声陪伴</option><option value="meditation">静坐音乐</option><option value="sheep">轻轻数羊</option>
+            </select>
+          </details>
+        </section>
+      </section>
+      <section id="rest" aria-labelledby="rest-title" hidden>
+        <div class="page-heading">
+          <h1 id="rest-title">小息</h1>
+          <p class="subtle">在家、候车或旅途中，给自己一小段安静时间。</p>
+        </div>
+        <div class="travel-grid">
+          <section class="card rest-card travel-card" aria-labelledby="nap-title">
+            <div class="section-title"><h2 id="nap-title">小息计时</h2></div>
+            <p class="subtle">戴好耳机和眼罩，摸到机身月牙键，按一下开始。</p>
+            <div class="nap-layout">
+              <div class="nap-controls">
+                <label class="field" for="nap-minutes">休息时长</label>
+                <select id="nap-minutes">
+                  <option value="10">10 分钟</option><option value="20" selected>20 分钟</option><option value="30">30 分钟</option>
+                </select>
+                <label class="field" for="nap-content">休息时播放</label>
+                <select id="nap-content">
+                  <option value="soundscape">轻柔声景</option><option value="course">放松短课</option><option value="quiet">安静计时</option>
+                </select>
+              </div>
+              <div class="nap-device" id="nap-device">
+                <button type="button" id="moon-button" class="moon-button" aria-label="月牙键，开始小憩"><span class="moon-glyph" aria-hidden="true"></span></button>
+                <span class="subtle small">月牙键</span>
+                <span id="nap-clock" class="nap-clock" role="timer" aria-label="剩余时间" hidden></span>
+              </div>
+            </div>
+            <div class="actions rest-actions">
+              <button type="button" id="nap-demo" class="button outline">10 秒体验提醒</button>
+              <button type="button" id="nap-end" class="button outline" hidden>结束小憩</button>
+            </div>
+            <p id="nap-status" class="subtle small" role="status">浏览器演示主机振动，提醒音从当前音频设备播放。</p>
+          </section>
+          <figure class="card travel-figure">
+            <img src="/images/travel-kit.jpg" alt="床头睡眠伴侣出行套装概念，含主机、耳机和眼罩">
+            <figcaption>出行套装 · 概念图</figcaption>
+          </figure>
+        </div>
+        <details class="options-card">
+          <summary>睡前想放松</summary>
+          <p class="subtle small">睡前对机身说「陪我放松一下」。</p>
+          <button type="button" id="rest-bedtime" class="button outline">试听睡前引导</button>
+          <button type="button" id="bedtime-stop" class="button outline" hidden>停止引导</button>
+          <p id="bedtime-status" class="small" role="status"></p>
+        </details>
+      </section>
+      <section id="dream" aria-labelledby="dream-title" hidden>
+        <div class="page-heading">
+          <h1 id="dream-title">梦记</h1>
+          <p class="subtle">刚醒就记下原话。想写成故事，等有空再整理。</p>
+        </div>
+        <div class="content-grid">
+          <section class="card dream-card" aria-labelledby="dream-original-title">
+            <div class="section-title"><h2 id="dream-original-title">记下梦的原话</h2></div>
+            <div class="actions">
+              <button class="button primary" id="dream-record" type="button">录一段梦话</button>
+              <button class="button outline" id="import-dream" type="button">导入机身演示梦记</button>
+            </div>
+            <p id="dream-voice-status" class="subtle small" role="status">录音只保存在此浏览器。</p>
+            <div id="dream-voice" class="voice-entry" hidden>
+              <audio id="dream-audio" controls preload="metadata" aria-label="梦记原声"></audio>
+              <span id="dream-recorded-at" class="small subtle"></span>
+              <button class="button outline" id="dream-delete-voice" type="button">删除录音</button>
+            </div>
+            <label class="field" for="dream-text">还记得哪些片段？</label>
+            <textarea id="dream-text" maxlength="6000" rows="6" placeholder="一句话、一个画面，或刚醒时的感觉。"></textarea>
+            <p id="dream-save" class="subtle small" role="status"></p>
+          </section>
+          <section class="card dream-card" aria-labelledby="dream-creation-title">
+            <h2 id="dream-creation-title">把梦写成故事</h2>
+            <p class="subtle small">原稿单独保留。AI 补写的情节会标出，可以再改。</p>
+            <label class="field" for="dream-style">创作风格</label>
+            <select id="dream-style">
+              <option value="novel">小说</option><option value="essay">散文</option><option value="film">电影分镜</option>
+            </select>
+            <label class="choice"><input id="dream-consent" type="checkbox">允许把这条文字原稿发送给模型</label>
+            <button class="button outline" id="dream-create" type="button">生成可编辑草稿</button>
+            <p id="dream-message" class="small" role="status"></p>
+            <div id="draft-block" hidden>
+              <label class="field" for="draft-text">可编辑草稿</label>
+              <textarea id="draft-text" rows="7"></textarea>
+            </div>
+          </section>
+        </div>
+      </section>
+      <section id="night" aria-labelledby="night-title" hidden>
+        <div class="page-heading night-heading">
+          <div>
+            <p class="date" id="night-date"></p>
+            <h1 id="night-title">呼吸记录</h1>
+            <p class="subtle">回听选定时段里的呼吸声和疑似鼾声。</p>
+          </div>
+          <div class="actions">
+            <button type="button" class="button primary" id="report-button">查看晨报</button>
+            <button type="button" class="button outline" id="plan-button">设置取样时段</button>
+          </div>
+        </div>
+        <div class="coverage-grid" aria-label="昨夜取样概览">
+          <div class="stat"><span class="subtle small">计划时段</span><strong id="plan-count"></strong></div>
+          <div class="stat"><span class="subtle small">已录片段</span><strong id="clip-count"></strong></div>
+          <div class="stat"><span class="subtle small">疑似鼾声片段</span><strong id="snore-count"></strong></div>
+        </div>
+        <div id="report" class="card report" hidden aria-live="polite"></div>
+        <div class="record-grid">
+          <section class="card" aria-labelledby="timeline-title">
+            <div class="section-title">
+              <h2 id="timeline-title">取样记录</h2><span class="pill">演示数据</span>
+            </div>
+            <div class="actions filters" aria-label="筛选记录">
+              <button type="button" class="filter" data-filter="all" aria-pressed="true">全部</button>
+              <button type="button" class="filter" data-filter="snore" aria-pressed="false">疑似鼾声</button>
+              <button type="button" class="filter" data-filter="missed" aria-pressed="false">未录到</button>
+            </div>
+            <ol id="timeline" class="timeline"></ol>
+            <p id="timeline-empty" class="subtle small" hidden>这个筛选下没有记录。</p>
+            <p id="play-message" class="error small" role="status"></p>
+            <p class="subtle small for-context">已录显示采集时间，未录显示计划时间。片段仅反映取样时的声音。</p>
+          </section>
+          <section class="card feeling-card" aria-labelledby="feeling-title">
+            <h2 id="feeling-title">醒来感觉怎么样？</h2>
+            <p class="subtle small">把你自己的感受和声音记录放在一起回看。</p>
+            <div class="actions filters" aria-label="醒来感受">
+              <button type="button" class="filter" data-feeling="refreshed" aria-pressed="false">有精神</button>
+              <button type="button" class="filter" data-feeling="fine" aria-pressed="false">还可以</button>
+              <button type="button" class="filter" data-feeling="tired" aria-pressed="false">没睡够</button>
+            </div>
+            <p id="feeling-status" class="small" role="status"></p>
+          </section>
+        </div>
+      </section>
+    </main>
+    <footer class="footer">床头睡眠伴侣 · V0.9 互动预览</footer>
+  </div>
+
+  <dialog id="plan-dialog">
+    <form id="plan-form">
+      <div class="section-title"><h2>夜间取样</h2><button type="button" class="button outline" data-close="plan-dialog">关闭</button></div>
+      <label class="field" for="bedtime">计划开始时间</label>
+      <input id="bedtime" type="time" required>
+      <fieldset><legend>取样时段的中心时间</legend><div id="clock-rows"></div>
+        <button type="button" class="button outline" id="add-clock">增加时段</button>
+      </fieldset>
+      <p class="subtle small">每个时段最多取一段 20 秒录音。设备在中心时间前后 15 分钟内等待入睡提示。建议按常用就寝时间设置，也可以自行调整。</p>
+      <p id="plan-error" class="error small" role="alert"></p>
+      <div class="actions">
+        <button type="button" class="button outline" id="recommended">使用建议时段</button>
+        <button type="submit" class="button primary">保存计划</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="device-dialog">
+    <div class="section-title"><h2>设备设置</h2><button type="button" class="button outline" data-close="device-dialog">关闭</button></div>
+    <p class="subtle">模拟床头设备。使用真机前可在这里预演夜间操作。</p>
+    <label class="choice"><input type="checkbox" id="record-consent">允许本次演示进行分段录音</label>
+    <label class="choice"><input type="checkbox" id="report-consent">允许将取样状态和时间发送给模型生成晨报</label>
+    <p class="subtle small" id="model-status" role="status"></p>
+    <div class="actions">
+      <button type="button" class="button primary" id="simulate-night">运行一次演示夜</button>
+      <button type="button" class="button outline" id="start-sim">逐段模拟</button>
+    </div>
+    <div id="sim-controls" hidden>
+      <label class="choice"><input type="checkbox" id="sleep-signal" checked>床头机收到入睡提示（模拟）</label>
+      <div class="actions">
+        <button type="button" class="button outline" id="sim-step">推进取样</button>
+        <button type="button" class="button outline" id="sim-pause">暂停</button>
+        <button type="button" class="button outline" id="sim-end">结束夜次</button>
+      </div>
+    </div>
+    <p id="device-message" class="small" role="status"></p>
+  </dialog>
+</body>
+</html>
