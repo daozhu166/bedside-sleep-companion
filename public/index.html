@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0e1421">
   <title>床头睡眠伴侣</title>
-  <link rel="stylesheet" href="/style.css">
-  <script type="module" src="/app.mjs"></script>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.mjs"></script>
 </head>
 <body>
   <div class="shell">
@@ -95,7 +95,7 @@
             <p id="nap-status" class="subtle small" role="status">浏览器演示主机振动，提醒音从当前音频设备播放。</p>
           </section>
           <figure class="card travel-figure">
-            <img src="/images/travel-kit.jpg" alt="床头睡眠伴侣出行套装概念，含主机、耳机和眼罩">
+            <img src="./images/travel-kit.jpg" alt="床头睡眠伴侣出行套装概念，含主机、耳机和眼罩">
             <figcaption>出行套装 · 概念图</figcaption>
           </figure>
         </div>
@@ -131,12 +131,12 @@
           </section>
           <section class="card dream-card" aria-labelledby="dream-creation-title">
             <h2 id="dream-creation-title">把梦写成故事</h2>
-            <p class="subtle small">原稿单独保留。AI 补写的情节会标出，可以再改。</p>
+            <p class="subtle small" id="dream-creation-note">原稿单独保留。AI 补写的情节会标出，可以再改。</p>
             <label class="field" for="dream-style">创作风格</label>
             <select id="dream-style">
               <option value="novel">小说</option><option value="essay">散文</option><option value="film">电影分镜</option>
             </select>
-            <label class="choice"><input id="dream-consent" type="checkbox">允许把这条文字原稿发送给模型</label>
+            <label class="choice" id="dream-model-option"><input id="dream-consent" type="checkbox">允许把这条文字原稿发送给模型</label>
             <button class="button outline" id="dream-create" type="button">生成可编辑草稿</button>
             <p id="dream-message" class="small" role="status"></p>
             <div id="draft-block" hidden>
@@ -192,7 +192,7 @@
         </div>
       </section>
     </main>
-    <footer class="footer">床头睡眠伴侣 · V0.9 互动预览</footer>
+    <footer id="preview-footer" class="footer">床头睡眠伴侣 · V0.9 互动预览</footer>
   </div>
 
   <dialog id="plan-dialog">
@@ -216,7 +216,7 @@
     <div class="section-title"><h2>设备设置</h2><button type="button" class="button outline" data-close="device-dialog">关闭</button></div>
     <p class="subtle">模拟床头设备。使用真机前可在这里预演夜间操作。</p>
     <label class="choice"><input type="checkbox" id="record-consent">允许本次演示进行分段录音</label>
-    <label class="choice"><input type="checkbox" id="report-consent">允许将取样状态和时间发送给模型生成晨报</label>
+    <label class="choice" id="report-model-option"><input type="checkbox" id="report-consent">允许将取样状态和时间发送给模型生成晨报</label>
     <p class="subtle small" id="model-status" role="status"></p>
     <div class="actions">
       <button type="button" class="button primary" id="simulate-night">运行一次演示夜</button>

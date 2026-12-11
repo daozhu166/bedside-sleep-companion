@@ -1,6 +1,8 @@
 import {advance, clipSeconds, createSession, labels, offsetClocks, offsetsFromClocks, recommended, windowMinutes} from './sampling.mjs';
 import {initRest} from './rest.mjs';
 import {initDreamVoice} from './dream-voice.mjs';
+import {checkRecords, renderReport as formatReport} from './report-facts.mjs';
+import {draftFromTemplate} from './demo-dream.mjs';
 
 const el = id => document.getElementById(id);
 const on = (id, event, handler) => el(id).addEventListener(event, handler);
@@ -9,6 +11,7 @@ const dateFormat = new Intl.DateTimeFormat('zh-CN', {month: 'long', day: 'numeri
 const timeFormat = new Intl.DateTimeFormat('en-GB', {hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
 const playable = ['breath', 'snore', 'quiet', 'noise'];
 const storePrefix = 'bedside-v08:';
+const onlineDemo = document.documentElement.dataset.preview === 'online';
 
 function load(key, fallback) {
   try {
@@ -235,7 +238,7 @@ function routeFromHash() {
 }
 
 async function post(path, payload) {
-  const response = await fetch('/api/' + path, {
+  const response = await fetch('./api/' + path, {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify(payload),
@@ -288,6 +291,13 @@ async function generateReport() {
   const records = structuredClone(night.records);
   const area = el('report');
   area.hidden = false;
+  if (onlineDemo) {
+    const facts = checkRecords(records);
+    const focus = facts.some(record => record.result === 'snore') ? 'replay' : 'overview';
+    const rows = facts.map(record => ({id: record.id, wording: 'plain'}));
+    renderReport({kind: 'local', ...formatReport(facts, {focus, rows})});
+    return;
+  }
   area.replaceChildren(node('p', '正在整理这次的取样记录…'));
   el('report-button').disabled = true;
   try {
@@ -446,6 +456,13 @@ async function generateDream() {
     el('dream-text').focus();
     return;
   }
+  if (onlineDemo) {
+    dream.draft = draftFromTemplate(dream.original, el('dream-style').value);
+    renderDream();
+    saveDream();
+    el('dream-message').textContent = '模板草稿已生成，可继续编辑。';
+    return;
+  }
   if (!el('dream-consent').checked) {
     el('dream-message').textContent = '请先同意发送这条梦记。';
     return;
@@ -551,7 +568,16 @@ on('import-dream', 'click', () => {
 renderNight();
 renderDream();
 routeFromHash();
-fetch('/api/config').then(response => response.json()).then(config => {
-  modelAvailable = config.modelAvailable === true;
-  refreshModelStatus();
-}).catch(refreshModelStatus);
+if (onlineDemo) {
+  el('preview-footer').textContent = '床头睡眠伴侣 · V0.9 在线演示';
+  el('dream-creation-note').textContent = '使用本地模板整理，可以继续编辑。原稿保存在当前浏览器。';
+  el('dream-create').textContent = '用模板生成草稿';
+  el('dream-model-option').hidden = true;
+  el('report-model-option').hidden = true;
+  el('model-status').textContent = '在线演示使用样例取样与本地创作模板。';
+} else {
+  fetch('./api/config').then(response => response.json()).then(config => {
+    modelAvailable = config.modelAvailable === true;
+    refreshModelStatus();
+  }).catch(refreshModelStatus);
+}

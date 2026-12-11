@@ -11,6 +11,8 @@ const routes = {
   '/sampling.mjs': ['sampling.mjs', 'text/javascript; charset=utf-8'],
   '/rest.mjs': ['rest.mjs', 'text/javascript; charset=utf-8'],
   '/dream-voice.mjs': ['dream-voice.mjs', 'text/javascript; charset=utf-8'],
+  '/report-facts.mjs': ['report-facts.mjs', 'text/javascript; charset=utf-8'],
+  '/demo-dream.mjs': ['demo-dream.mjs', 'text/javascript; charset=utf-8'],
   '/images/night-lake.jpg': ['images/night-lake.jpg', 'image/jpeg'],
   '/images/travel-kit.jpg': ['images/travel-kit.jpg', 'image/jpeg'],
 };

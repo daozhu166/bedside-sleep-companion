@@ -1,11 +1,11 @@
 const tracks = {
-  bedtime: '/audio/bedtime.wav',
-  resleep: '/audio/resleep.wav',
-  meditation: '/audio/meditation.wav',
-  sheep: '/audio/count-sheep.wav',
-  soundscape: '/audio/soundscape.wav',
-  course: '/audio/nap-course.wav',
-  alert: '/audio/nap-alert.wav',
+  bedtime: './audio/bedtime.wav',
+  resleep: './audio/resleep.wav',
+  meditation: './audio/meditation.wav',
+  sheep: './audio/count-sheep.wav',
+  soundscape: './audio/soundscape.wav',
+  course: './audio/nap-course.wav',
+  alert: './audio/nap-alert.wav',
 };
 
 const guideNames = {bedtime: '睡前放松', resleep: '轻声陪伴', meditation: '静坐音乐', sheep: '轻轻数羊'};
