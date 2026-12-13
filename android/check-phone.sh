@@ -5,7 +5,7 @@ sudo chmod 666 /dev/kvm
 image='system-images;android-30;default;x86_64'
 sdkmanager "$image"
 echo no | avdmanager create avd -n test -k "$image" --force
-emulator -avd test -no-window -no-boot-anim -noaudio -no-snapshot -gpu swiftshader_indirect -cores 2 > /tmp/avd-log 2>&1 &
+emulator -avd test -no-window -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 2 > /tmp/avd-log 2>&1 &
 trap 'adb emu kill || true' EXIT
 timeout 180 adb wait-for-device
 for i in {1..100}; do

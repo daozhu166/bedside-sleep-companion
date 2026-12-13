@@ -6,7 +6,7 @@ import android.os.*;
 import java.io.File;
 
 public class PhoneTest extends InstrumentationTestCase {
-    public void testModelAndPhone() throws Exception {
+    public void testModelAndPhone() throws Throwable {
         Context target=getInstrumentation().getTargetContext();
         File sample=new File(target.getCacheDir(),"silence.wav");
         Sound.save(sample,new short[32000]);
