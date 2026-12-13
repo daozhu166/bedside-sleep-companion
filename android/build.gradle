@@ -16,7 +16,8 @@ android {
     }
     useLibrary 'android.test.runner'
     useLibrary 'android.test.base'
-    sourceSets.main.assets.srcDirs = ['build/assets']
+    sourceSets.main.assets.srcDirs = ['src/main/assets', '../public/audio']
+    androidResources { noCompress += ['wav', 'tflite'] }
     buildTypes.release { minifyEnabled false }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -27,8 +28,3 @@ dependencies {
     implementation 'org.tensorflow:tensorflow-lite:2.14.0'
     testImplementation 'junit:junit:4.13.2'
 }
-tasks.register('stageAudio', Copy) {
-    from '../public/audio'
-    into 'build/assets'
-}
-preBuild.dependsOn stageAudio

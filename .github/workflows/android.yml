@@ -26,6 +26,12 @@ jobs:
           gradle-version: '8.9'
       - run: bash prepare.sh
       - run: gradle --console=plain testDebugUnitTest assembleRelease assembleDebug assembleDebugAndroidTest
+      - name: Verify packaged assets
+        run: |
+          for apk in build/outputs/apk/{debug,release}/*.apk; do
+            unzip -p "$apk" assets/yamnet.tflite | cmp src/main/assets/yamnet.tflite -
+            unzip -p "$apk" assets/sleep-onset.wav | cmp ../public/audio/sleep-onset.wav -
+          done
       - run: bash check-phone.sh
       - uses: actions/upload-artifact@v4
         with:
