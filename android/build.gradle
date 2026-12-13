@@ -1,0 +1,34 @@
+plugins {
+    id 'com.android.application' version '8.7.3'
+}
+def versionString = new groovy.json.JsonSlurper().parse(file('../package.json')).version
+def parts = versionString.tokenize('.').collect { it.toInteger() }
+android {
+    namespace 'cn.bedside.companion'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'cn.bedside.companion.trial'
+        minSdk 26
+        targetSdk 35
+        versionCode parts[0] * 1000000 + parts[1] * 1000 + parts[2]
+        versionName versionString
+        testInstrumentationRunner 'android.test.InstrumentationTestRunner'
+    }
+    useLibrary 'android.test.runner'
+    useLibrary 'android.test.base'
+    sourceSets.main.assets.srcDirs = ['build/assets']
+    buildTypes.release { minifyEnabled false }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+dependencies {
+    implementation 'org.tensorflow:tensorflow-lite:2.14.0'
+    testImplementation 'junit:junit:4.13.2'
+}
+tasks.register('stageAudio', Copy) {
+    from '../public/audio'
+    into 'build/assets'
+}
+preBuild.dependsOn stageAudio

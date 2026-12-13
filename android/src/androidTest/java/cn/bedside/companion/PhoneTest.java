@@ -1,0 +1,31 @@
+package cn.bedside.companion;
+
+import android.test.InstrumentationTestCase;
+import android.content.*;
+import android.os.*;
+import java.io.File;
+
+public class PhoneTest extends InstrumentationTestCase {
+    public void testModelAndPhone() throws Exception {
+        Context target=getInstrumentation().getTargetContext();
+        File sample=new File(target.getCacheDir(),"silence.wav");
+        Sound.save(sample,new short[32000]);
+        assertTrue(Sound.analyze(target,sample).startsWith("声音过弱"));
+        Home home=(Home)getInstrumentation().startActivitySync(new Intent(target,Home.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        for(int tab:new int[]{1,2,3,0}){
+            runTestOnUiThread(()->{ home.tab=tab;home.draw(); });
+            getInstrumentation().waitForIdleSync();
+        }
+        Intent test=new Intent(home,Night.class).putExtra("plan",new int[]{0}).putExtra("seconds",3).putExtra("source","试录");
+        runTestOnUiThread(()->home.startForegroundService(test));
+        SystemClock.sleep(1000);
+        assertNotNull(Night.running);
+        for(int i=0;i<45 && Night.running!=null;i++) SystemClock.sleep(1000);
+        String key=home.data.getLong("latest",0)+".0";
+        String result=home.data.getString(key,"");
+        assertEquals(result,96044L,home.wav(key).length());
+        assertFalse(result,result.isEmpty() || result.contains("失败"));
+        assertNull(Night.running);
+        runTestOnUiThread(home::finish);
+    }
+}
