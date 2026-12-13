@@ -1,8 +1,10 @@
 # 床头睡眠伴侣
 
-V0.9 是夜醒复睡、小息、梦记和呼吸记录的互动原型。使用 Node.js 24，无需安装 npm 依赖。
+床头睡眠伴侣包含夜醒复睡、小息、梦记和呼吸记录。呼吸与助眠系统提供可操作的工程演示。使用 Node.js 24，无需安装 npm 依赖。
 
 [打开 GitHub Pages 在线演示](https://daozhu166.github.io/bedside-sleep-companion/)。四个页面可直接操作。在线版的呼吸片段为演示样例，晨报根据当前样例整理，梦记创作使用本地模板。录音和文字保存在当前浏览器。
+
+[打开呼吸与助眠系统演示](https://daozhu166.github.io/bedside-sleep-companion/systems.html)。在线版直接在浏览器运行相同的规则，使用预置标注和症状选项。
 
 ## 本地预览和测试
 
@@ -17,6 +19,6 @@ node --test
 
 从 `main` 创建开发分支，修改后打开 Pull Request。GitHub Actions 会在每次推送和 Pull Request 上运行 `node --test`。在仓库的 **Actions → Test** 查看结果，也可以在该页手动运行工作流。
 
-`main` 测试通过后，工作流会构建并发布在线演示，再检查上线的页面和资源。
+每次修改完成后更新 `package.json` 中的版本号。推送到 `main` 后，工作流会测试、部署、核对上线提交，再创建对应的 GitHub Release。 [版本记录](https://github.com/daozhu166/bedside-sleep-companion/releases)
 
 功能的设计依据见 [V0.9 四项功能调研与设计](./V0.9_四项功能调研与设计.md)。

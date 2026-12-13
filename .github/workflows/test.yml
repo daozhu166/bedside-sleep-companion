@@ -64,3 +64,27 @@ jobs:
         env:
           PAGES_URL: ${{ needs.publish-demo.outputs.page_url }}
         run: node scripts/check-pages.mjs "$PAGES_URL"
+
+  release-version:
+    needs: verify-demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6.4.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Publish the verified version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(node -p "require('./package.json').version")"
+          if gh release view "$tag" --json tagName --jq .tagName; then
+            exit 0
+          fi
+          gh release create "$tag" --target "$GITHUB_SHA" --title "床头睡眠伴侣 $tag" --generate-notes

@@ -568,8 +568,9 @@ on('import-dream', 'click', () => {
 renderNight();
 renderDream();
 routeFromHash();
+el('systems-link').hidden = false;
 if (onlineDemo) {
-  el('preview-footer').textContent = '床头睡眠伴侣 · V0.9 在线演示';
+  el('preview-footer').textContent = '床头睡眠伴侣 · V' + document.documentElement.dataset.version + ' 在线演示';
   el('dream-creation-note').textContent = '使用本地模板整理，可以继续编辑。原稿保存在当前浏览器。';
   el('dream-create').textContent = '用模板生成草稿';
   el('dream-model-option').hidden = true;

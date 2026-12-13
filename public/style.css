@@ -121,6 +121,20 @@ dialog::backdrop { background: #060a15b8; }
 dialog p, .dream-card p { margin: 8px 0; }
 .error { color: #ffd1c1; }
 .footer { text-align: center; color: var(--muted); font-size: .82rem; margin: 27px 0 20px; }
+.system-link { display: inline-flex; align-items: center; text-decoration: none; }
+.system-grid { align-items: start; margin-bottom: 24px; }
+.system-shell .page-heading { margin-top: 28px; }
+.system-form { display: grid; gap: 8px; margin-top: 10px; }
+.system-form .field { margin-bottom: 0; }
+.system-form fieldset { margin: 6px 0 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.system-form .button { justify-self: start; margin-top: 4px; }
+.system-result:not(:empty) { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); }
+.system-result h3 { margin: 0 0 4px; font-size: 1.06rem; }
+.system-result p { margin: 0 0 8px; }
+.system-result ul { padding-left: 1.25em; margin-block: 8px; }
+.system-urgent { color: #ffbbab; }
+.system-player, .system-evidence:not(:empty) { margin-top: 12px; }
+.system-evidence a, .system-grid .options-card a { display: block; color: #bbd8ff; margin-block: 6px; }
 @media (max-width: 730px) {
   .shell { padding: 0 20px; }
   .nav { gap: 22px; }

@@ -2,7 +2,11 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
+import {timingSafeEqual} from 'node:crypto';
 import {runReport, runDream} from './model.mjs';
+import {assessRespiratory} from './public/respiratory.mjs';
+import {planSleep} from './public/sleep-support.mjs';
+import {measurePcm16} from './device-audio.mjs';
 
 const routes = {
   '/': ['index.html', 'text/html; charset=utf-8'],
@@ -13,11 +17,16 @@ const routes = {
   '/dream-voice.mjs': ['dream-voice.mjs', 'text/javascript; charset=utf-8'],
   '/report-facts.mjs': ['report-facts.mjs', 'text/javascript; charset=utf-8'],
   '/demo-dream.mjs': ['demo-dream.mjs', 'text/javascript; charset=utf-8'],
+  '/systems.html': ['systems.html', 'text/html; charset=utf-8'],
+  '/systems.mjs': ['systems.mjs', 'text/javascript; charset=utf-8'],
+  '/respiratory.mjs': ['respiratory.mjs', 'text/javascript; charset=utf-8'],
+  '/sleep-support.mjs': ['sleep-support.mjs', 'text/javascript; charset=utf-8'],
   '/images/night-lake.jpg': ['images/night-lake.jpg', 'image/jpeg'],
   '/images/travel-kit.jpg': ['images/travel-kit.jpg', 'image/jpeg'],
 };
 
-for (const track of ['bedtime', 'resleep', 'soundscape', 'nap-course', 'nap-alert', 'meditation', 'count-sheep']) {
+for (const track of ['bedtime', 'resleep', 'soundscape', 'nap-course', 'nap-alert', 'meditation', 'count-sheep',
+  'sleep-onset', 'sleep-wake', 'sleep-music']) {
   const file = 'audio/' + track + '.wav';
   routes['/' + file] = [file, 'audio/wav'];
 }
@@ -35,8 +44,7 @@ function json(response, status, payload) {
   send(response, status, 'application/json; charset=utf-8', JSON.stringify(payload));
 }
 
-async function readJson(request) {
-  const limit = 64 * 1024;
+async function readBody(request, limit) {
   let size = 0;
   const buffers = [];
   for await (const chunk of request) {
@@ -44,14 +52,33 @@ async function readJson(request) {
     if (size <= limit) buffers.push(chunk);
   }
   if (size > limit) throw new Error('提交内容超出允许长度。');
+  return Buffer.concat(buffers);
+}
+
+async function readJson(request) {
+  const body = await readBody(request, 64 * 1024);
   let payload;
   try {
-    payload = JSON.parse(Buffer.concat(buffers).toString('utf8'));
+    payload = JSON.parse(body.toString('utf8'));
   } catch {
     throw new Error('提交内容格式有误。');
   }
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('提交内容格式有误。');
   return payload;
+}
+
+const browserHandlers = {
+  '/api/report': runReport,
+  '/api/dream': runDream,
+  '/api/respiratory/assess': assessRespiratory,
+  '/api/sleep/plan': planSleep,
+};
+
+function hasDeviceToken(actual, token) {
+  if (typeof actual !== 'string') return false;
+  const left = Buffer.from(actual);
+  const right = Buffer.from('Bearer ' + token);
+  return left.length === right.length && timingSafeEqual(left, right);
 }
 
 export function createApp(config = {}) {
@@ -72,14 +99,32 @@ export function createApp(config = {}) {
     if (method === 'GET' && path === '/api/config') {
       return json(response, 200, {modelAvailable: Boolean(config.key && config.model)});
     }
-    if (method === 'POST' && ['/api/report', '/api/dream'].includes(path)) {
+    if (method === 'POST' && ['/api/device/respiratory', '/api/device/audio'].includes(path)) {
+      if (!config.deviceToken) return json(response, 503, {reason: '未配置本机设备接入。'});
+      if (!hasDeviceToken(headers.authorization, config.deviceToken)) {
+        return json(response, 401, {reason: '设备认证失败。'});
+      }
+      try {
+        if (path === '/api/device/audio' && headers['content-type'] === 'application/octet-stream') {
+          return json(response, 200, measurePcm16(await readBody(request, 640000)));
+        }
+        if (path === '/api/device/respiratory' && headers['content-type'] === 'application/json') {
+          const night = await readJson(request);
+          return json(response, 200, assessRespiratory({night}));
+        }
+        return json(response, 415, {reason: '设备数据类型不受支持。'});
+      } catch (error) {
+        return json(response, 400, {reason: error.message});
+      }
+    }
+    if (method === 'POST' && Object.hasOwn(browserHandlers, path)) {
       if (headers.origin !== 'http://' + headers.host ||
           headers['content-type']?.split(';')[0] !== 'application/json') {
         return json(response, 403, {reason: '请从本机的 App 页面提交内容。'});
       }
       try {
         const data = await readJson(request);
-        const result = await (path === '/api/report' ? runReport(data, config) : runDream(data, config));
+        const result = await browserHandlers[path](data, config);
         return json(response, 200, result);
       } catch (error) {
         return json(response, 400, {reason: error.message});
@@ -91,7 +136,8 @@ export function createApp(config = {}) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT ?? 4173);
-  const config = {key: process.env.OPENAI_API_KEY, model: process.env.OPENAI_MODEL};
+  const config = {key: process.env.OPENAI_API_KEY, model: process.env.OPENAI_MODEL,
+    deviceToken: process.env.BEDSIDE_DEVICE_TOKEN};
   createApp(config).listen(port, '127.0.0.1', () => {
     process.stdout.write('床头睡眠伴侣 http://127.0.0.1:' + port + '\n');
   });

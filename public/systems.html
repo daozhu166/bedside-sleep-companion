@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>呼吸与助眠系统 · 床头睡眠伴侣</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./systems.mjs"></script>
+</head>
+<body>
+  <main class="shell system-shell">
+    <header class="mast">
+      <div class="brand">床头睡眠伴侣</div>
+      <a class="button outline system-link" href="./">返回睡眠伴侣</a>
+    </header>
+    <div class="page-heading">
+      <h1>呼吸与助眠系统</h1>
+      <p class="subtle">工程演示 · 使用样例声音和症状选项，查看规则输出与依据。</p>
+    </div>
+    <div class="content-grid system-grid">
+      <section class="card" aria-labelledby="respiratory-title">
+        <h2 id="respiratory-title">呼吸监测与分析</h2>
+        <form id="respiratory-demo" class="system-form">
+          <label class="field" for="night-case">声音样例</label>
+          <select id="night-case">
+            <option value="snore">疑似鼾声、背景噪声与漏采</option>
+            <option value="clean">只有可辨呼吸</option>
+            <option value="masked">同床声源不清、设备播放与漏采</option>
+          </select>
+          <fieldset>
+            <legend>选择要演示的症状</legend>
+            <label class="choice"><input type="checkbox" name="symptom" value="witnessedPause">他人反复目击停止呼吸</label>
+            <label class="choice"><input type="checkbox" name="symptom" value="gasping">睡中反复喘醒或憋醒</label>
+            <label class="choice"><input type="checkbox" name="symptom" value="daytimeSleepiness">白天经常明显嗜睡</label>
+            <label class="choice"><input type="checkbox" name="symptom" value="habitualLoudSnoring">经常大声打鼾</label>
+            <label class="choice"><input type="checkbox" name="symptom" value="severeBreathlessnessNow">当前严重呼吸困难</label>
+          </fieldset>
+          <button type="submit" class="button primary">运行呼吸分析</button>
+        </form>
+        <div id="respiratory-result" class="system-result" aria-live="polite"></div>
+        <details class="options-card"><summary>信号与就医依据</summary>
+          <p class="small">录音用于回顾样本。就医指引依赖自报症状，临床检查由医生决定。</p>
+          <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5337595/">AASM 成人睡眠呼吸暂停诊断指南</a>
+          <a href="https://www.nhs.uk/conditions/Sleep-apnoea/">NHS 睡眠呼吸暂停症状</a>
+          <a href="https://www.nhs.uk/symptoms/shortness-of-breath/">NHS 急性呼吸困难指引</a>
+        </details>
+      </section>
+
+      <section class="card" aria-labelledby="sleep-title">
+        <h2 id="sleep-title">循证助眠</h2>
+        <form id="sleep-demo" class="system-form">
+          <label class="field" for="sleep-phase">场景</label>
+          <select id="sleep-phase"><option value="bedtime">准备入睡</option><option value="night-wake">夜醒复睡</option></select>
+          <label class="field" for="sleep-state">现在的状态</label>
+          <select id="sleep-state">
+            <option value="tense">身体紧绷</option><option value="racing">思绪停不下来</option>
+            <option value="still-awake">越躺越清醒</option><option value="quiet">想安静休息</option>
+          </select>
+          <label class="field" for="sleep-pref">声音偏好</label>
+          <select id="sleep-pref"><option value="voice">简短语音</option><option value="music">轻柔音乐</option><option value="silence">安静</option></select>
+          <label class="choice"><input type="checkbox" id="persistent">睡眠困扰反复出现，并影响白天活动</label>
+          <label class="choice"><input type="checkbox" id="breathing-concern">有呼吸异常需要先处理</label>
+          <button type="submit" class="button primary">给出本次方案</button>
+        </form>
+        <div id="sleep-result" class="system-result" aria-live="polite"></div>
+        <div class="actions system-player">
+          <button id="play-session" type="button" class="button outline" hidden>试听方案</button>
+          <button id="stop-session" type="button" class="button outline" hidden>停止</button>
+          <span id="audio-status" class="small" role="status"></span>
+        </div>
+        <div id="sleep-evidence" class="small system-evidence"></div>
+      </section>
+    </div>
+    <footer id="systems-version" class="footer">V0.10 工程验证版</footer>
+  </main>
+</body>
+</html>

@@ -1,7 +1,7 @@
 const tracks = {
-  bedtime: './audio/bedtime.wav',
-  resleep: './audio/resleep.wav',
-  meditation: './audio/meditation.wav',
+  bedtime: './audio/sleep-onset.wav',
+  resleep: './audio/sleep-wake.wav',
+  meditation: './audio/sleep-music.wav',
   sheep: './audio/count-sheep.wav',
   soundscape: './audio/soundscape.wav',
   course: './audio/nap-course.wav',
@@ -80,7 +80,7 @@ export function initRest({beforeAudio, load, save}) {
     playback = current;
     audio.src = tracks[track];
     audio.loop = track === 'soundscape' || track === 'meditation';
-    audio.volume = audio.loop ? 0.25 : track === 'alert' ? 0.45 : 0.40;
+    audio.volume = track === 'meditation' ? 0.18 : audio.loop ? 0.25 : track === 'alert' ? 0.45 : 0.32;
     audio.play().catch(() => {
       if (playback !== current) return;
       stopAudio();
@@ -107,8 +107,8 @@ export function initRest({beforeAudio, load, save}) {
         if (remaining <= 0) {
           stopAudio();
           status.textContent = '播放已结束。';
-        } else if (remaining < 3500) {
-          audio.volume = 0.25 * remaining / 3500;
+        } else if (remaining < 10000) {
+          audio.volume = 0.18 * remaining / 10000;
         }
       }, 175);
     }
