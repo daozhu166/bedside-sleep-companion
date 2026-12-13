@@ -4,7 +4,12 @@ export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/c
 sudo chmod 666 /dev/kvm
 image='system-images;android-30;default;x86_64'
 sdkmanager 'emulator' 'platform-tools' "$image"
-echo no | avdmanager create avd -n test -k "$image" --force
+export ANDROID_AVD_HOME="$RUNNER_TEMP/avds"
+mkdir -p "$ANDROID_AVD_HOME"
+avdmanager create avd -n test -k "$image" -d pixel -p "$ANDROID_AVD_HOME/test.avd" --force
+test -s "$ANDROID_AVD_HOME/test.avd/config.ini"
+printf 'avd.ini.encoding=UTF-8\npath=%s/test.avd\ntarget=android-30\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/test.ini"
+"$ANDROID_HOME/emulator/emulator" -list-avds
 "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-boot-anim -no-snapshot -no-audio -gpu software -cores 2 -memory 2048 > /tmp/avd-log 2>&1 &
 pid=$!
 trap 'tail -60 /tmp/avd-log; adb emu kill || true' EXIT
