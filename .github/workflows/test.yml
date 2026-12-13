@@ -9,6 +9,10 @@ permissions:
   contents: read
 
 jobs:
+  android:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    uses: ./.github/workflows/android.yml
+
   node-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -66,7 +70,7 @@ jobs:
         run: node scripts/check-pages.mjs "$PAGES_URL"
 
   release-version:
-    needs: verify-demo
+    needs: [verify-demo, android]
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
@@ -79,6 +83,21 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned
+          path: unsigned
+      - name: Sign and verify the Android package
+        env:
+          BEDSIDE_ANDROID_TEST_P12: ${{ secrets.BEDSIDE_ANDROID_TEST_P12 }}
+          BEDSIDE_ANDROID_TEST_PASSWORD: ${{ secrets.BEDSIDE_ANDROID_TEST_PASSWORD }}
+        run: bash android/sign.sh
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('recovery/*') != ''
+        with:
+          name: encrypted-recovery
+          path: recovery/
+          retention-days: 7
       - name: Publish the verified version
         env:
           GH_TOKEN: ${{ github.token }}
@@ -87,4 +106,4 @@ jobs:
           if gh release view "$tag" --json tagName --jq .tagName; then
             exit 0
           fi
-          gh release create "$tag" --target "$GITHUB_SHA" --title "床头睡眠伴侣 $tag" --generate-notes
+          gh release create "$tag" Bedside-Companion.apk Bedside-Companion.apk.sha256 --target "$GITHUB_SHA" --title "床头睡眠伴侣 $tag" --notes-file android/INSTALL.md

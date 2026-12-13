@@ -201,6 +201,7 @@ public final class Home extends Activity {
             hint("锁屏后请保留通知。系统省电可能延迟采集。");
             action("结束本次记录",()->startService(new Intent(this,Night.class).setAction("stop")));
         }
+        if(symptom(4) && tab==0) label(advice(),17,GOLD);
         if(tab==0) breathing();
         if(tab==1 || tab==2) rest();
         if(tab==3) diary();
@@ -225,6 +226,7 @@ public final class Home extends Activity {
         setContentView(root);
     }
     void breathing(){
+        if(selected>0 && Night.running==null) report();
         if(Night.running==null){
             hint("把手机放在床头硬面，露出麦克风。先试录一段，听听距离是否合适。");
             card("先听一段");
@@ -247,7 +249,7 @@ public final class Home extends Activity {
             });
             hint("只在所选时段录音。时段基于计时，无法判定当时是否熟睡。");
         }
-        if(selected>0) report();
+        if(selected>0 && Night.running!=null) report();
         ArrayList<Long> dates=dates("night.");
         if(dates.size()>1){
             card("过往记录");
@@ -328,7 +330,7 @@ public final class Home extends Activity {
                 button(row,"重新分析",false,()->reanalyze(key,file));
             }
         }
-        if(!active) {
+        if(!active && Night.running==null) {
             long id=selected;
             action("删除本次录音与结果",()->confirm("永久删除本次记录？","本机上的这些片段和分析将一起删除。",()->{
                 if(analyzing){toast("请等分析完成");return;}

@@ -1,5 +1,9 @@
 # 床头睡眠伴侣
 
+**Android 个人测试版** 支持手机分段录音、离线声音分类、原声回放、个人症状反馈、复睡、小憩和梦记。 [下载 APK](https://github.com/daozhu166/bedside-sleep-companion/releases/latest/download/Bedside-Companion.apk) · [安装与试用说明](android/INSTALL.md)
+
+安卓构建使用 JDK 17、Android SDK 35 与 Gradle 8.9。进入 android 目录，执行 `bash prepare.sh` 下载并校验 YAMNet 模型，再执行 `gradle testDebugUnitTest assembleDebug`。开发构建与发布构建签名不同，请使用独立测试设备。
+
 床头睡眠伴侣包含夜醒复睡、小息、梦记和呼吸记录。呼吸与助眠系统提供可操作的工程演示。使用 Node.js 24，无需安装 npm 依赖。
 
 [打开 GitHub Pages 在线演示](https://daozhu166.github.io/bedside-sleep-companion/)。四个页面可直接操作。在线版的呼吸片段为演示样例，晨报根据当前样例整理，梦记创作使用本地模板。录音和文字保存在当前浏览器。
