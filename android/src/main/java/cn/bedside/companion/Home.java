@@ -44,6 +44,7 @@ public final class Home extends Activity {
         selected=data.getLong("latest",0);
         dream=data.getLong("draft",0);
         if(state!=null){
+            wakeAt=state.getLong("wake");
             tab=state.getInt("tab");
             selected=state.getLong("selected");
             dream=state.getLong("dream");
@@ -52,6 +53,7 @@ public final class Home extends Activity {
     }
     @Override public void onSaveInstanceState(Bundle state){
         super.onSaveInstanceState(state);
+        state.putLong("wake",wakeAt);
         state.putInt("tab",tab);
         state.putLong("selected",selected);
         state.putLong("dream",dream);
@@ -155,10 +157,11 @@ public final class Home extends Activity {
         ui.post(job);
     }
     String state(){
-        return (Night.running==null?"idle":data.getString("status",""))+"-"+(Rest.running!=null)+"-"+listening;
+        return (Night.running==null?"idle":data.getString("status",""))+"-"+(Rest.running==null?"idle":Rest.running.title+Rest.running.ringing+Rest.running.muted)+"-"+listening;
     }
     final Runnable pulse=new Runnable(){
         public void run(){
+            refreshNapButton();
             if(!lastState.equals(state()) && recorder==null && !analyzing) draw();
             if(live!=null && recorder!=null) live.setText("录制中  ·  "+((SystemClock.elapsedRealtime()-started)/1000)+" 秒");
             if(live!=null && Rest.running!=null && Rest.running.nap) {
@@ -172,6 +175,7 @@ public final class Home extends Activity {
     @Override protected void onPause(){ui.removeCallbacks(pulse);super.onPause();}
     @Override protected void onStop(){
         if(recorder!=null) stopDream();
+        cancelSpeech();
         stopClip();
         super.onStop();
     }
@@ -179,6 +183,7 @@ public final class Home extends Activity {
     void draw(){
         lastState=state();
         live=null;
+        napStart=null;
         LinearLayout root=box(true);
         root.setBackgroundColor(BG);
         root.setFitsSystemWindows(true);
@@ -189,12 +194,8 @@ public final class Home extends Activity {
         scroll.addView(page);
         group=page;
         label("☾   床头睡眠伴侣     /     仅存本机",13,MINT);
-        label(new String[]{"今晚的呼吸","陪我再睡一会儿","留一点时间休息","醒来，记住这个梦"}[tab],27,INK);
-        if(Rest.running!=null){
-            card(Rest.running.title);
-            live=label(Rest.running.nap?"计时中":"低音量播放中",16,MINT);
-            action("结束休息",()->stopService(new Intent(this,Rest.class)));
-        }
+        label(new String[]{"今晚的呼吸","陪我再睡一会儿","小憩","梦记"}[tab],27,INK);
+        if(Rest.running!=null) activeRest(Rest.running);
         if(listening) primary("停止回放",this::stopClip);
         if(Night.running!=null){
             card(data.getString("status","准备录音"));
@@ -217,6 +218,7 @@ public final class Home extends Activity {
             int target=i;
             button(nav,tabs[i],tab==i,()->{
                 if(recorder!=null) stopDream();
+                cancelSpeech();
                 stopClip();
                 tab=target;
                 data.edit().putInt("tab",tab).apply();
@@ -378,8 +380,115 @@ public final class Home extends Activity {
         if(player!=null){player.release();player=null;}
         listening=false;
     }
+    private long wakeAt;
+    private static final int[] MINUTES={10,15,20,30};
+    private static final String[] BEDS={"轻柔声景","放松短课","轻音乐","安静计时"};
+    private static final String[] FILES={"soundscape.wav","nap-course.wav","sleep-music.wav","quiet"};
+
+    private void activeRest(Rest session){
+        if(!session.nap){
+            card(session.title);
+            hint("低音量播放中");
+            action("结束休息",()->stopService(new Intent(this,Rest.class)));
+            return;
+        }
+        card(session.ringing ? "该醒来啦" : session.wakeTime()+" 叫醒");
+        if(!session.ringing){
+            live=label("",38,MINT);
+            live.setGravity(Gravity.CENTER);
+            hint(session.muted ? "已静音，计时继续" : session.title);
+            if(!session.muted && !session.title.equals("安静计时"))
+                action("关闭背景声，保留提醒",()->{ session.mute(); draw(); });
+        }
+        primary(session.ringing?"我醒了，停止提醒":"结束小憩",()->stopService(new Intent(this,Rest.class)));
+        if(!session.fixed && !session.demo && session.end-SystemClock.elapsedRealtime()<=10500000L)
+            action("再休息 5 分钟",()->{session.extend();draw();});
+    }
+    private int napIndex(){return data.getInt("napMinutes",2);}
+    private void napSetup(){
+        int minutes=MINUTES[napIndex()];
+        if(wakeAt<=System.currentTimeMillis()) wakeAt=0;
+        card(wakeAt==0?"休息多久":"按时叫醒");
+        LinearLayout times=add(group,box(false),0);
+        for(int i=0;i<MINUTES.length;i++){
+            int index=i;
+            button(times,MINUTES[i]+" 分",wakeAt==0 && i==napIndex(),()->{
+                wakeAt=0;
+                data.edit().putInt("napMinutes",index).apply();
+                draw();
+            });
+        }
+        action(wakeAt==0?"旅途中 · 选叫醒时刻":"修改叫醒时间 · "+Companion.clock(wakeAt),()->{
+            Calendar now=Calendar.getInstance();
+            now.add(Calendar.MINUTE,minutes);
+            new TimePickerDialog(this,(view,h,m)->{
+                Calendar target=Calendar.getInstance();
+                target.set(Calendar.HOUR_OF_DAY,h);
+                target.set(Calendar.MINUTE,m);
+                target.set(Calendar.SECOND,0);
+                target.set(Calendar.MILLISECOND,0);
+                if(target.getTimeInMillis()<=System.currentTimeMillis()) target.add(Calendar.DATE,1);
+                if(target.getTimeInMillis()-System.currentTimeMillis()>10800000L){toast("请选择未来 3 小时内的时间");return;}
+                wakeAt=target.getTimeInMillis();
+                draw();
+            },now.get(Calendar.HOUR_OF_DAY),now.get(Calendar.MINUTE),true).show();
+        });
+        int sound=data.getInt("napChoice",0);
+        boolean vibrate=data.getBoolean("buzzOnly",false);
+        String preference=vibrate?"仅振动":"铃声和振动";
+        napStart=button(group,"",true,()->beginNap(false));
+        refreshNapButton();
+        hint(BEDS[sound]+"    ·    "+preference);
+        action("10 秒试用提醒",()->beginNap(true));
+        card("声音与提醒");
+        for(int i=0;i<BEDS.length;i+=2){
+            LinearLayout row=add(group,box(false),0);
+            for(int j=i;j<i+2;j++){
+                int index=j;
+                button(row,BEDS[j],sound==j,()->{data.edit().putInt("napChoice",index).apply();draw();});
+            }
+        }
+        if(sound!=3) select("napVolume","背景音量 · 25%","背景音量 · 45%","背景音量 · 65%");
+        CheckBox buzz=add(group,new CheckBox(this),8);
+        buzz.setText("到点只振动");
+        buzz.setChecked(vibrate);
+        buzz.setOnCheckedChangeListener((v,on)->{
+            if(on && !getSystemService(Vibrator.class).hasVibrator()){
+                toast("本机无振动器，请使用铃声");buzz.setChecked(false);return;
+            }
+            data.edit().putBoolean("buzzOnly",on).apply();
+            draw();
+        });
+        hint("铃声使用系统闹钟音量，可能外放。重要行程请另设系统闹钟。");
+    }
+    private Button napStart;
+    private void refreshNapButton(){
+        if(napStart==null) return;
+        int minutes=MINUTES[napIndex()];
+        String time=Companion.clock(wakeAt>0?wakeAt:System.currentTimeMillis()+minutes*60000L);
+        napStart.setText(wakeAt>0 && wakeAt<=System.currentTimeMillis()?"时刻已过，请重新选择":"开始小憩   ·   "+time+" 叫醒");
+    }
+    void beginNap(boolean demo){
+        if(Rest.running!=null || Night.recording || recorder!=null){toast("请等当前声音任务完成");return;}
+        if(!demo && wakeAt>0 && wakeAt<=System.currentTimeMillis()){toast("请重新选择叫醒时间");return;}
+        int sound=data.getInt("napChoice",0);
+        Intent intent=new Intent(this,Rest.class).putExtra("nap",true).putExtra("demo",demo)
+            .putExtra("vibrateOnly",data.getBoolean("buzzOnly",false))
+            .putExtra("minutes",MINUTES[napIndex()]).putExtra("file",FILES[sound]).putExtra("title",BEDS[sound])
+            .putExtra("volume",.25f+.20f*data.getInt("napVolume",0));
+        if(!demo && wakeAt>0) intent.putExtra("deadline",wakeAt);
+        launch(intent);
+    }
+    private void launch(Intent intent){
+        stopClip();
+        authorize(false,true,()->{
+            try{
+                startForegroundService(intent);
+                if(!intent.getBooleanExtra("demo",false)) wakeAt=0;
+            }catch(RuntimeException e){toast("启动失败，请重新尝试");}
+        });
+    }
     void rest(){
-        boolean nap=tab==2;
         if(symptom(4) || symptom(0) || symptom(1)){
             card("先留意呼吸状况");
             hint(advice());
@@ -391,91 +500,236 @@ public final class Home extends Activity {
             hint(data.getString("playError",""));
             data.edit().remove("playError").apply();
         }
-        hint(nap?"挑一段声音，轻轻合眼。到点用提示音和振动提醒你。":"放松下巴和肩膀。按自己的节奏呼吸，困了就把屏幕放下。");
-        card(nap?"小憩时长":"此刻的状态");
-        Spinner mode=nap?select("napMinutes","10 分钟","15 分钟","20 分钟","30 分钟"):
-            select("phase","半夜醒来","准备入睡","越躺越清醒");
+        if(tab==2){napSetup();return;}
+        hint("放松下巴和肩膀。按自己的节奏呼吸，困了就把屏幕放下。");
+        card("此刻的状态");
+        Spinner mode=select("phase","半夜醒来","准备入睡","越躺越清醒");
         hint("陪伴方式");
-        Spinner choice=nap?select("napChoice","轻柔声景","短课后接声景","轻音乐"):
-            select("choice","轻声放松","轻轻数羊","静坐引导","轻音乐 · 5 分钟","自然声景 · 10 分钟","安静休息");
+        Spinner choice=select("choice","轻声放松","轻轻数羊","静坐引导","轻音乐 · 5 分钟","自然声景 · 10 分钟","安静休息");
         hint("播放音量 · 相对手机设置");
         Spinner volume=select("volume","轻柔 25%","稍响 45%","清晰 65%");
-        primary(nap?"开始小憩":"开始陪伴",()->{
+        primary("开始陪伴",()->{
             int type=choice.getSelectedItemPosition();
             int phase=mode.getSelectedItemPosition();
-            if(!nap && (phase==2 || type==5)){
+            if(phase==2 || type==5){
                 String message=phase==2?"如果起身安全，可以在柔和灯光下做件安静的事，困了再回床。":"感受身体落在床上的重量，任念头慢慢过去。";
                 new AlertDialog.Builder(this).setMessage(message).setPositiveButton("我知道了",null).show();
                 return;
             }
             if(Night.recording || recorder!=null){toast("请等录音完成");return;}
-            stopClip();
-            String[] files=nap ? new String[]{"soundscape","nap-course","sleep-music"} :
-                new String[]{phase==0?"sleep-wake":"sleep-onset","count-sheep","meditation","sleep-music","soundscape"};
-            int minutes=nap?new int[]{10,15,20,30}[phase]:(type==4?10:5);
-            Intent intent=new Intent(this,Rest.class).putExtra("nap",nap).putExtra("minutes",minutes)
+            String[] files={phase==0?"sleep-wake":"sleep-onset","count-sheep","meditation","sleep-music","soundscape"};
+            launch(new Intent(this,Rest.class).putExtra("minutes",type==4?10:5)
                 .putExtra("file",files[type]+".wav").putExtra("title",choice.getSelectedItem().toString())
-                .putExtra("volume",.25f+.20f*volume.getSelectedItemPosition());
-            authorize(false,true,()->{
-                try{startForegroundService(intent);}catch(RuntimeException e){toast("播放启动失败");}
-            });
+                .putExtra("volume",.25f+.20f*volume.getSelectedItemPosition()));
         });
-        hint(nap?"建议先检查闹钟和媒体音量。需要准时出行时，另设系统闹钟。":"语音单次播放，音乐和声景定时淡出。持续失眠影响白天生活，可咨询失眠认知行为治疗。");
+        hint("语音单次播放，音乐和声景定时淡出。持续失眠影响白天生活，可咨询失眠认知行为治疗。");
     }
-    File memo(long id){return new File(getFilesDir(),"dream-"+id+".m4a");}
-    void diary(){
+    private File segment;
+    private final String[] styles={"小说","散文","电影分镜"};
+    private int style;
+    private android.speech.SpeechRecognizer speech;
+
+    private ArrayList<File> recordings(long id){
+        ArrayList<File> result=new ArrayList<>();
+        String name="dream-"+id;
+        File[] files=getFilesDir().listFiles((dir,f)->f.equals(name+".m4a") || (f.startsWith(name+"_") && f.endsWith(".m4a")));
+        if(files!=null) Collections.addAll(result,files);
+        Collections.sort(result);
+        return result;
+    }
+    private void switchDream(long id){
+        stopClip();
+        dream=id;
+        style=0;
+        data.edit().putLong("draft",id).apply();
+        draw();
+    }
+    private void library(){
+        LinearLayout panel=box(true);
+        panel.setPadding(dp(16),0,dp(16),dp(10));
+        EditText search=add(panel,new EditText(this),8);
+        search.setHint("搜索原文、心情或日期");
+        ScrollView scroll=add(panel,new ScrollView(this),0);
+        LinearLayout list=box(true);
+        scroll.addView(list);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("梦记簿").setView(panel).setNegativeButton("返回",null).create();
+        Runnable update=()->{
+            list.removeAllViews();
+            String query=search.getText().toString().trim().toLowerCase(Locale.ROOT);
+            for(long id:dates("dream.")){
+                String original=data.getString("dream."+id,"").trim();
+                String mood=data.getString("mood."+id,"");
+                String title=format(id)+"  "+mood;
+                if(!(title+original).toLowerCase(Locale.ROOT).contains(query)) continue;
+                String brief=original.isEmpty()?"语音梦记":original.replace('\n',' ');
+                button(list,title+"\n"+brief.substring(0,Math.min(26,brief.length())),id==dream,()->{
+                    dialog.dismiss();switchDream(id);
+                });
+            }
+            if(list.getChildCount()==0){
+                TextView blank=add(list,new TextView(this),12);
+                blank.setText("还没有匹配的梦记");
+            }
+        };
+        search.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int a,int b,int c){}
+            public void onTextChanged(CharSequence s,int a,int b,int c){update.run();}
+            public void afterTextChanged(android.text.Editable s){}
+        });
+        update.run();dialog.show();
+    }
+    private void diary(){
         if(dream==0){
             dream=System.currentTimeMillis();
             data.edit().putLong("draft",dream).apply();
         }
         long id=dream;
-        card(format(id));
         if(recorder!=null){
-            live=label("录制中",17,GOLD);
-            primary("结束并保存",this::stopDream);
-            hint("最多 3 分钟，离开页面时自动保存。");
+            card("正在听，慢慢说");
+            live=label("录制中",26,MINT);
+            primary("停止并保存原声",this::stopDream);
+            hint("每段最多 3 分钟，离开页面自动保存，稍后可以继续补录。");
             return;
         }
-        if(memo(id).exists()) action("听我的原声",()->listen(memo(id)));
-        else primary("说下刚才的梦",()->authorize(true,false,this::recordDream));
-        hint("写下还记得的细节。文字自动保存在本机，语音单独留存。");
-        note=editor("dream."+id,"地点、人物、一个画面……","");
+        if(speech!=null){
+            card("正在听写中文");
+            hint("停顿后自动追加到原文。听写只保留文字。");
+            action("取消听写",this::cancelSpeech);
+            return;
+        }
+        ArrayList<File> voices=recordings(id);
+        LinearLayout tools=add(group,box(false),0);
+        button(tools,"＋ 新的梦",false,()->switchDream(0));
+        button(tools,"梦记簿 · "+dates("dream.").size(),false,this::library);
+        card(format(id));
+        primary(voices.isEmpty()?"●   说下刚才的梦":"●   补录一段",()->authorize(true,false,this::recordDream));
+        int index=0;
+        for(File clip:voices){
+            action("▶   原声 "+(++index)+"    ·    "+Companion.clock(clip.lastModified()),()->listen(clip));
+        }
+        hint("每段独立保存。想起新画面，随时补充。");
+        note=editor("dream."+id,"我在什么地方？当时谁在身边？","");
         note.setMinLines(3);
-        Spinner style=select("style","小说","散文","电影分镜");
-        action("用文字生成写作起稿",()->{
-            String original=note.getText().toString().trim();
-            if(original.isEmpty()){toast("请先写下梦里的画面");return;}
-            String[] drafts={"我记得故事开始时，四周分外安静。\n"+original+"\n正当我以为一切都要结束，身后又响起了脚步声。",
-                "醒来的时候，还留着一点梦的颜色。\n"+original+"\n光落在枕边，那些来不及说的话慢慢散开。",
-                "镜头一 · 远景，环境声渐起。\n"+original+"\n镜头二 · 特写，主人公停住脚步。\n镜头三 · 切回清晨，画面渐亮。"};
-            Runnable generate=()->{data.edit().putString("story."+id,drafts[style.getSelectedItemPosition()]).apply();draw();};
-            if(data.contains("story."+id)) confirm("替换当前起稿？","梦境原文会单独保留。",generate); else generate.run();
-        });
-        hint("离线模板起稿，可继续编辑。");
-        if(data.contains("story."+id)) editor("story."+id,"编辑起稿","").setMinLines(4);
-        action("另记一个梦",()->{stopClip();dream=0;draw();});
-        if(data.contains("dream."+id) || memo(id).exists())
-            action("删除这篇梦记",()->confirm("删除梦记？","将删除原声、原文和起稿。",()->{
-                stopClip();memo(id).delete();
-                data.edit().remove("dream."+id).remove("story."+id).apply();dream=0;draw();
-            }));
-        ArrayList<Long> history=dates("dream.");
-        if(!history.isEmpty()){
-            card("梦记簿");
-            for(long previous:history) if(previous!=id) action(format(previous),()->{
-                stopClip();dream=previous;data.edit().putLong("draft",dream).apply();draw();
+        if(Build.VERSION.SDK_INT>=31 && android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(this))
+            action("离线听写 · 追加文字",()->authorize(true,false,this::dictate));
+        String moodKey="mood."+id;
+        LinearLayout moods=add(group,box(false),0);
+        for(String mood:new String[]{"平静","开心","惊奇","紧张"}){
+            boolean selected=mood.equals(data.getString(moodKey,""));
+            button(moods,mood,selected,()->{
+                data.edit().putString(moodKey,selected?"":mood).apply();
+                draw();
             });
         }
+        hint("文字自动保存 · 心情可选");
+        card("把梦写下来");
+        String legacy="story."+id;
+        if(data.contains(legacy)){
+            data.edit().putString("story"+data.getInt("style",0)+"."+id,data.getString(legacy,"")).remove(legacy).apply();
+        }
+        LinearLayout choices=add(group,box(false),0);
+        LinearLayout content=add(group,box(true),0);
+        for(int i=0;i<styles.length;i++){
+            int kind=i;
+            button(choices,styles[i],style==i,()->{
+                style=kind;
+                for(int n=0;n<styles.length;n++){
+                    Button item=(Button)choices.getChildAt(n);
+                    item.setBackground(shape(n==style?MINT:EDGE,15));
+                    item.setTextColor(n==style?BG:INK);
+                }
+                story(content,id);
+            });
+        }
+        story(content,id);
+        group=page;
+        if(!voices.isEmpty() || data.contains("dream."+id)) action("删除这篇梦记",()->confirm("删除梦记？","将删除本篇全部原声、原文和创作稿。",()->{
+            stopClip();
+            for(File f:voices) if(!f.delete()){toast("部分原声未能删除，请重试");draw();return;}
+            SharedPreferences.Editor edit=data.edit().remove("dream."+id).remove(moodKey);
+            for(int kind=0;kind<styles.length;kind++) edit.remove("story"+kind+"."+id);
+            edit.apply();switchDream(0);
+        }));
+    }
+    private void story(LinearLayout content,long id){
+        group=content;content.removeAllViews();
+        String key="story"+style+"."+id;
+        hint("本机模板起稿 · 三种风格分开保存，原文可随时修改。");
+        if(data.contains(key)){
+            EditText draft=editor(key,"继续创作","");
+            draft.setMinLines(4);
+            action("复制这一稿",()->{
+                getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("梦记",draft.getText().toString()));
+                toast("已复制");
+            });
+        }
+        action(data.contains(key)?"从原文重新起稿":"生成"+styles[style]+"草稿",()->{
+            String text=note.getText().toString().trim();
+            if(text.isEmpty()){toast("请先写下几个梦境关键词");note.requestFocus();return;}
+            Runnable create=()->{
+                String[] parts=text.split("[\\n。！？]+");
+                StringBuilder script=new StringBuilder();
+                for(String part:parts) if(!part.trim().isEmpty())
+                    script.append("镜头 ").append(script.length()==0?"一 · 远景":"切换 · 近景").append("\n").append(part.trim()).append("\n\n");
+                String[] drafts={"梦里的时间走得很慢。\n"+text+"\n我想回头确认那一幕，眼前的光却变了。",
+                    "醒来时，我还记得这样的画面。\n"+text+"\n窗外的声音慢慢近了，梦里的一切却还没有走远。",
+                    script+"尾镜 · 画面渐亮，传来清晨的环境声。"};
+                data.edit().putString(key,drafts[style]).apply();
+                story(content,id);
+            };
+            if(data.contains(key)) confirm("替换这一稿？","当前风格的编辑内容将被替换。",create);else create.run();
+        });
+    }
+    private void cancelSpeech(){
+        if(speech==null) return;
+        android.speech.SpeechRecognizer old=speech;
+        speech=null;Night.dreaming=false;
+        old.destroy();draw();
+    }
+    private void dictate(){
+        if(Build.VERSION.SDK_INT<31 || Night.recording || Rest.running!=null || recorder!=null){toast("请稍后再听写");return;}
+        stopClip();
+        try{
+            android.speech.SpeechRecognizer engine=android.speech.SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
+            speech=engine;
+            Night.dreaming=true;
+            String key="dream."+dream;
+            engine.setRecognitionListener(new android.speech.RecognitionListener(){
+                public void onReadyForSpeech(Bundle b){}
+                public void onBeginningOfSpeech(){}
+                public void onRmsChanged(float value){}
+                public void onBufferReceived(byte[] b){}
+                public void onEndOfSpeech(){}
+                public void onPartialResults(Bundle b){}
+                public void onEvent(int event,Bundle b){}
+                public void onError(int code){
+                    if(engine!=speech) return;
+                    cancelSpeech();toast("未完成听写，请检查离线中文语音包或改用录音");
+                }
+                public void onResults(Bundle b){
+                    if(engine!=speech) return;
+                    ArrayList<String> words=b.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);
+                    if(words!=null && !words.isEmpty())
+                        data.edit().putString(key,(data.getString(key,"")+"\n"+words.get(0)).trim()).apply();
+                    cancelSpeech();
+                }
+            });
+            draw();
+            engine.startListening(new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,"zh-CN")
+                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM));
+        }catch(RuntimeException e){cancelSpeech();toast("此设备暂时无法离线听写");}
     }
     void recordDream(){
         if(Night.recording || Rest.running!=null || recorder!=null){toast("请先结束其他声音任务");return;}
         stopClip();
         try{
+            segment=new File(getFilesDir(),"dream-"+dream+"_"+System.currentTimeMillis()+".m4a");
             recorder=new MediaRecorder();
             recorder.setAudioSource(MediaRecorder.AudioSource.MIC);
             recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
             recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
-            recorder.setOutputFile(memo(dream).getPath());
+            recorder.setOutputFile(segment.getPath());
             recorder.setMaxDuration(180000);
             recorder.setOnInfoListener((r,what,extra)->{if(what==MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) stopDream();});
             recorder.prepare();
@@ -486,7 +740,7 @@ public final class Home extends Activity {
         }catch(Exception e){
             if(recorder!=null) recorder.release();
             recorder=null;
-            memo(dream).delete();
+            segment.delete();
             toast("无法录音，请检查麦克风权限");
         }
     }
@@ -496,7 +750,7 @@ public final class Home extends Activity {
             recorder.stop();
             String key="dream."+dream;
             if(!data.contains(key)) data.edit().putString(key,"").apply();
-        }catch(RuntimeException e){memo(dream).delete();toast("录音太短或被中断，请重试");}
+        }catch(RuntimeException e){segment.delete();toast("录音太短或被中断，请重试");}
         recorder.release();recorder=null;Night.dreaming=false;
         draw();
     }

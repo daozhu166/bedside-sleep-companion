@@ -33,9 +33,19 @@ jobs:
             unzip -p "$apk" assets/sleep-onset.wav | cmp ../public/audio/sleep-onset.wav -
           done
       - run: bash check-phone.sh
+      - name: Prepare Android SDK signer for local release
+        run: |
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          if [[ ! -f "$tools/lib/apksigner.jar" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;35.0.0'
+          fi
+          cp "$tools/lib/apksigner.jar" build/outputs/apk/release/
+          sha256sum build/outputs/apk/release/*unsigned.apk build/outputs/apk/release/apksigner.jar
       - uses: actions/upload-artifact@v4
         with:
           name: unsigned
-          path: android/build/outputs/apk/release/*unsigned.apk
+          path: |
+            android/build/outputs/apk/release/*unsigned.apk
+            android/build/outputs/apk/release/apksigner.jar
           if-no-files-found: error
           retention-days: 5

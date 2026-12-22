@@ -26,6 +26,30 @@ public class PhoneTest extends InstrumentationTestCase {
         assertEquals(result,96044L,home.wav(key).length());
         assertFalse(result,result.isEmpty() || result.contains("失败"));
         assertNull(Night.running);
+        runTestOnUiThread(()->{
+            home.tab=2;
+            home.draw();
+            home.beginNap(true);
+        });
+        SystemClock.sleep(1300);
+        assertNotNull(Rest.running);
+        runTestOnUiThread(()->Rest.running.mute());
+        SystemClock.sleep(10500);
+        assertTrue(Rest.running.ringing);
+        runTestOnUiThread(()->home.stopService(new Intent(home,Rest.class)));
+        SystemClock.sleep(750);
+        runTestOnUiThread(()->{
+            home.tab=3;
+            home.draw();
+            home.note.setText("有一条通向月亮的小路");
+            home.recordDream();
+        });
+        SystemClock.sleep(1800);
+        runTestOnUiThread(()->{ home.stopDream();home.recordDream(); });
+        SystemClock.sleep(1800);
+        runTestOnUiThread(home::stopDream);
+        assertEquals(2,target.getFilesDir().list((dir,name)->name.endsWith(".m4a")).length);
+        assertEquals("有一条通向月亮的小路",home.data.getString("dream."+home.dream,""));
         runTestOnUiThread(home::finish);
     }
 }

@@ -6,6 +6,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
+    <queries><intent><action android:name="android.speech.RecognitionService"/></intent></queries>
     <application android:label="床头睡眠伴侣" android:icon="@drawable/moon" android:allowBackup="false"
         android:theme="@style/Night" android:usesCleartextTraffic="false">
         <activity android:name=".Home" android:exported="true" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize">
