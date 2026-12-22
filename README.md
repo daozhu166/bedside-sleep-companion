@@ -1,6 +1,8 @@
 # 床头睡眠伴侣
 
-[V0.13 小憩曲库、引导和 Pzizz 对照](./V0.13_小憩音乐与引导对标.md) · [安卓试用](https://github.com/daozhu166/bedside-sleep-companion/releases/tag/v0.13.0)
+[V0.14 · 60 首小憩、个人梦记与模型配置](./V0.14_小憩梦记与模型配置.md) · [我的](https://daozhu166.github.io/bedside-sleep-companion/?v=0.14.0#me)
+
+[V0.13 小憩曲库、引导和 Pzizz 对照](./V0.13_小憩音乐与引导对标.md) · [历史版本](https://github.com/daozhu166/bedside-sleep-companion/releases/tag/v0.13.0)
 
 [V0.12 小憩和梦记对标及试用](./V0.12_小憩与梦记对标和试用.md) · [小憩演示](https://daozhu166.github.io/bedside-sleep-companion/#rest) · [梦记演示](https://daozhu166.github.io/bedside-sleep-companion/#dream)
 

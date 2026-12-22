@@ -7,7 +7,40 @@ import android.os.*;
 
 public final class Rest extends Companion {
     static Rest running;
-    private MediaPlayer player, voice;
+    private MediaPlayer player, voice, next;
+    private int current, upcoming;
+    private final boolean[] used=new boolean[60];
+    private static final int[] KEYS={45,48,46,50,47,49,50,47,48,46,45,51,44,48,47,45,49,46,49,45,48,46,50,47,45,48,46,50,47,49,46,50,47,49,45,48,47,49,45,48,46,50,45,48,46,50,47,49,46,50,47,49,45,48,47,49,45,48,46,50};
+    private static final int[] RANK={0,10,6,3,3,2,8,2,3,3,6,10};
+    int chooseNext(){
+        int choice=-1;
+        double best=100;
+        used[current]=true;
+        for(int i=0;i<KEYS.length;i++) if(!used[i]){
+            double score=RANK[Math.abs(KEYS[i]-KEYS[current])]+Math.random()*1.8;
+            if(score<best){best=score;choice=i;}
+        }
+        if(choice>=0) return choice;
+        java.util.Arrays.fill(used,false);
+        return chooseNext();
+    }
+    private void blend(float gain,long remaining){
+        int left=player.getDuration()-player.getCurrentPosition();
+        if(next==null && !demo && left<=9000 && remaining>left+500){
+            upcoming=chooseNext();
+            next=open(String.format(java.util.Locale.US,"nap/music-%02d.mp3",upcoming+1),false,false,0);
+        }
+        if(next==null){player.setVolume(gain,gain);return;}
+        double angle=Math.max(0,Math.min(1,(9000-left)/9000.0))*Math.PI/2;
+        float v=gain*(float)Math.cos(angle), w=gain*(float)Math.sin(angle);
+        player.setVolume(v,v);
+        next.setVolume(w,w);
+        if(left<=160){
+            player.release();player=next;next=null;
+            current=upcoming;
+            title=Home.MUSIC[current];
+        }
+    }
     private AudioFocusRequest focus;
     private AudioManager audio;
     boolean nap, ringing, fixed, demo, muted, sample;
@@ -50,10 +83,11 @@ public final class Rest extends Companion {
                 }).build();
             String music=intent.getStringExtra("file");
             String guide=intent.getStringExtra("guide");
+            current=intent.getIntExtra("track",0);
             playerSelected=!"quiet".equals(music);
             if(!"quiet".equals(music) || guide!=null){
                 if(audio.requestAudioFocus(focus)==AudioManager.AUDIOFOCUS_REQUEST_GRANTED){
-                    if(!"quiet".equals(music)) player=open(music,nap || music.equals("soundscape.wav") || music.equals("sleep-music.wav"),false,nap?0:volume);
+                    if(!"quiet".equals(music)) player=open(music,music.equals("soundscape.wav") || music.equals("sleep-music.wav"),false,nap?0:volume);
                     if(guide!=null && duration>=20000) voice=open(guide,false,false,narration);
                 } else if(nap) mute(); else stopSelf();
             }
@@ -74,7 +108,8 @@ public final class Rest extends Companion {
             p.setAudioAttributes(new AudioAttributes.Builder().setUsage(alert?AudioAttributes.USAGE_ALARM:AudioAttributes.USAGE_MEDIA).build());
             p.setDataSource(fd);
             p.setOnErrorListener((failed,a,b)->{
-                if(failed==voice) clearVoice();
+                if(failed==next){next.release();next=null;}
+                else if(failed==voice) clearVoice();
                 else if(failed==player){
                     clearPlayer();
                     if(ringing) vibrate();
@@ -104,6 +139,7 @@ public final class Rest extends Companion {
         if(voice!=null){voice.release();voice=null;}
     }
     private void clearPlayer(){
+        if(next!=null){next.release();next=null;}
         if(player!=null){player.release();player=null;}
     }
     void mix(int music,int speech){
@@ -173,7 +209,7 @@ public final class Rest extends Companion {
                 float lift=Math.min(1,Math.max(0,(now-start-(sample?31000:77000))/4500f));
                 if(player!=null){
                     float gain=volume*intro*fade*(voice==null?1:.58f+.42f*lift);
-                    player.setVolume(gain,gain);
+                    blend(gain,left);
                 }
                 if(voice!=null){
                     float gain=narration*Math.min(1,left/3000f);
@@ -190,7 +226,7 @@ public final class Rest extends Companion {
         clearPlayer(); clearVoice();
         if(nap && running==this && !demo && data.getBoolean("napRotate",false)){
             int i=data.getInt("napTrack",data.getInt("napChoice",-1)==0?18:0);
-            if(i<24 && playerSelected) data.edit().putInt("napTrack",i-i%6+(i+1)%6).apply();
+            if(i<60 && playerSelected) data.edit().putInt("napTrack",i-i%6+(i+1)%6).apply();
         }
         if(vibrated) getSystemService(Vibrator.class).cancel();
         if(focus!=null) audio.abandonAudioFocusRequest(focus);

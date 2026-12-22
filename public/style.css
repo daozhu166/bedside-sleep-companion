@@ -169,6 +169,17 @@ dialog p, .dream-card p { margin: 8px 0; }
 .system-urgent { color: #ffbbab; }
 .system-player, .system-evidence:not(:empty) { margin-top: 12px; }
 .system-evidence a, .system-grid .options-card a { display: block; color: #bbd8ff; margin-block: 6px; }
+.profile-box { display:grid; gap:12px; min-width:0; }
+.profile-box label:not(.choice) { display:grid; gap:4px; margin:12px 0; color:var(--muted); font-size:.93rem; }
+.profile-box fieldset { min-width:0; padding:0; margin:0; border:0; }
+.profile-box input:not([type=checkbox]) { width:100%; min-width:0; min-height:46px; padding:10px; border-radius:10px; color:var(--ink); border:1px solid #495774; background:#101827; }
+.profile-box .actions, .dream-card .actions { flex-wrap:wrap; }
+.profile-box summary { cursor:pointer; padding:12px 0; }
+#dream-insight { white-space:pre-wrap; line-height:1.9; }
+#dream .card, .profile-box { overflow-wrap:anywhere; }
+#dream-name,#movie-panel,#movie-check,#movie-edit,#dream-write { margin-top:10px; }
+.studio-link { color:var(--accent); text-underline-offset:4px; }
+#journal-stats { margin:10px 0; }
 @media (max-width: 730px) {
   .shell { padding: 0 20px; }
   .nav { gap: 22px; }

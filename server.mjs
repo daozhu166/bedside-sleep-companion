@@ -1,3 +1,4 @@
+import {accounts} from './accounts.mjs';
 import {readdirSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
@@ -11,10 +12,11 @@ import {measurePcm16} from './device-audio.mjs';
 
 const routes = {
   ...Object.fromEntries(readdirSync(new URL('./public/audio/nap/', import.meta.url))
-    .filter(name => /^(music-\d{2}|guide-[fm][0-3]|wake-[1-4]|rise-[fm])\.mp3$/.test(name))
+    .filter(name => /^(music-\d{2}|guide-[fm](?:[0-9]|1[01])|wake-[1-4]|rise-[fm])\.mp3$/.test(name))
     .map(name => ['/audio/nap/' + name, ['audio/nap/' + name, 'audio/mpeg']])),
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
+  '/studio.mjs': ['studio.mjs', 'text/javascript; charset=utf-8'],
   '/app.mjs': ['app.mjs', 'text/javascript; charset=utf-8'],
   '/sampling.mjs': ['sampling.mjs', 'text/javascript; charset=utf-8'],
   '/rest.mjs': ['rest.mjs', 'text/javascript; charset=utf-8'],
@@ -86,16 +88,52 @@ function hasDeviceToken(actual, token) {
 }
 
 export function createApp(config = {}) {
-  return createServer(async (request, response) => {
+  let members;
+  const server=createServer(async (request, response) => {
     const {method, headers} = request;
     const path = request.url.split('?')[0];
     if (!/^(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(headers.host ?? '')) {
       return json(response, 403, {reason: '无效的本地访问地址。'});
     }
+    if(path.startsWith('/api/member/')){
+      const local=headers.origin==='http://'+headers.host;
+      const allowed=config.studioOrigin && headers.origin===config.studioOrigin;
+      if(!local && !allowed)return json(response,403,{reason:'请检查后台允许的来源。'});
+      if(allowed){
+        response.setHeader('Access-Control-Allow-Origin',config.studioOrigin);
+        response.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization');
+        response.setHeader('Access-Control-Allow-Methods','POST, OPTIONS');
+      }
+      if(method==='OPTIONS')return response.writeHead(204).end();
+      if(method!=='POST'||headers['content-type']!=='application/json')return json(response,400,{reason:'需要 JSON 请求。'});
+      try{
+        members??=accounts(config);
+        const result=await members.run(path.slice(12),await readJson(request),
+          headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1],request.socket.remoteAddress);
+        return json(response,200,result);
+      }catch(e){
+        const reason=/^[\u4e00-\u9fff]/.test(e.message)?e.message:'连接失败或服务超时。请检查设置，提交视频前请先检查历史任务。';
+        return json(response,400,{reason});
+      }
+    }
     if (method === 'GET' && Object.hasOwn(routes, path)) {
       const [file, type] = routes[path];
       try {
-        return send(response, 200, type, await readFile(new URL('./public/' + file, import.meta.url)));
+        const bytes=await readFile(new URL('./public/' + file, import.meta.url));
+        if(type.startsWith('audio/')){
+          response.setHeader('Accept-Ranges','bytes');
+          const range=/^bytes=(\d+)-(\d*)$/.exec(headers.range??'');
+          if(range){
+            const start=Number(range[1]),end=Math.min(bytes.length-1,range[2]?Number(range[2]):bytes.length-1);
+            if(start>end){
+              response.setHeader('Content-Range','bytes */'+bytes.length);
+              return send(response,416,type,'');
+            }
+            response.setHeader('Content-Range','bytes '+start+'-'+end+'/'+bytes.length);
+            return send(response,206,type,bytes.subarray(start,end+1));
+          }
+        }
+        return send(response,200,type,bytes);
       } catch {
         return json(response, 500, {reason: '页面暂时无法读取。'});
       }
@@ -136,12 +174,14 @@ export function createApp(config = {}) {
     }
     return json(response, 404, {reason: '未找到此页面。'});
   });
+  server.on('close',()=>members?.close());
+  return server;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT ?? 4173);
   const config = {key: process.env.OPENAI_API_KEY, model: process.env.OPENAI_MODEL,
-    deviceToken: process.env.BEDSIDE_DEVICE_TOKEN};
+    studioOrigin:process.env.BEDSIDE_STUDIO_ORIGIN,deviceToken: process.env.BEDSIDE_DEVICE_TOKEN};
   createApp(config).listen(port, '127.0.0.1', () => {
     process.stdout.write('床头睡眠伴侣 http://127.0.0.1:' + port + '\n');
   });

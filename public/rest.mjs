@@ -14,6 +14,23 @@ function clockText(remaining) {
   return [Math.floor(seconds / 60), seconds % 60].map(value => String(value).padStart(2, '0')).join(':');
 }
 
+// Prefer shared key, then fourth/fifth or third. Avoid repeating any track for a full pass.
+export function sequence(first,random=Math.random) {
+  const keys=[45,48,46,50,47,49,50,47,48,46,45,51,44,48,47,45,49,46,49,45,48,46,50,47,45,48,46,50,47,49,46,50,47,49,45,48,47,49,45,48,46,50,45,48,46,50,47,49,46,50,47,49,45,48,47,49,45,48,46,50];
+  const order=[first];
+  const affinity=[0,10,6,3,3,2,8,2,3,3,6,10];
+  while(order.length<keys.length) {
+    let best=Infinity, chosen;
+    keys.forEach((key,i)=>{
+      if(order.includes(i)) return;
+      const score=affinity[Math.abs(keys[order.at(-1)]-key)]+random()*1.8;
+      if(score<best){best=score;chosen=i;}
+    });
+    order.push(chosen);
+  }
+  return order;
+}
+
 export function initRest({beforeAudio, load, save}) {
   const el = id => document.getElementById(id);
   const controls = {
@@ -131,9 +148,9 @@ export function initRest({beforeAudio, load, save}) {
 
   const music = el('nap-music'), guide = el('nap-guide'), alarm = el('nap-wake');
   const bed = el('nap-bed'), speech = el('nap-speech'), rise = el('nap-rise');
-  const genres = ['轻柔琴键','温暖木弦','云海长音','自然声景'];
-  const titles = ["湖边来信","午后微光","玻璃雨滴","窗台月影","庭院深处","白色琴房","松间小径","纸船慢行","木屋灯火","山谷回音","旧时庭院","弦上星光","夜航云海","远山薄雾","极光漫步","星河浮岛","蓝色时刻","月面漂流","浅湾潮汐","微雨落叶","竹林听风","溪流过石","雪夜炉边","雨后海岸"];
-  const guides = ['松开身体','放下工作','自在呼吸','湖边漫游','无人声'];
+  const genres = ["轻柔琴键","温暖木弦","云海长音","自然声景","海岸微风","原野木琴","水晶泛音","旅途低鸣","山间笛韵","静谧琴房"];
+  const titles = ["湖边来信","午后微光","玻璃雨滴","窗台月影","庭院深处","白色琴房","松间小径","纸船慢行","木屋灯火","山谷回音","旧时庭院","弦上星光","夜航云海","远山薄雾","极光漫步","星河浮岛","蓝色时刻","月面漂流","浅湾潮汐","微雨落叶","竹林听风","溪流过石","雪夜炉边","雨后海岸","晨雾码头","南岸白帆","星光搁浅","沙滩足迹","灯塔以北","日落之前","风吹麦田","山谷里的家","木窗小调","叶间碎光","斜阳小径","长椅与猫","冰湖回声","雪融时分","蓝色玻璃","极夜微光","透明海湾","远方的雪","云端车站","月台灯影","山间慢车","夜行列车","车窗的雨","归途晚霞","空山回响","青苔石阶","西窗晚风","竹影深深","溪畔停舟","静夜远钟","午睡时分","风里的信","空白画纸","旧书页","第七朵云","回到花园"];
+  const guides = ["松开身体","放下工作","自在呼吸","湖边漫游","旅途暂歇","放松双眼","放下对话","檐下听雨","聆听留白","松林散步","午后光影","掌心温度","无人声"];
   const alarms = ["晨光琴键","晴日木铃","远岸竖琴","春晓风铃"];
   genres.forEach((label,i)=>{
     const group = document.createElement('optgroup');
@@ -141,7 +158,7 @@ export function initRest({beforeAudio, load, save}) {
     titles.slice(i*6,i*6+6).forEach((name,j)=>group.append(new Option(name,i*6+j)));
     music.append(group);
   });
-  music.add(new Option('无音乐',24));
+  music.add(new Option('无音乐',60));
   guides.forEach((name,i)=>guide.add(new Option(name,i)));
   alarms.forEach((name,i)=>alarm.add(new Option(name,i)));
   function select(input, value, fallback) {
@@ -149,8 +166,8 @@ export function initRest({beforeAudio, load, save}) {
     if (input.selectedIndex < 0) input.value = fallback;
   }
   const old = preference.content;
-  select(music,preference.music,old==='quiet'?24:old==='soundscape'?18:0);
-  select(guide,preference.guide,old && old!=='course'?4:0);
+  select(music,!preference.v14 && preference.music==='24'?60:preference.music,old==='quiet'?60:old==='soundscape'?18:0);
+  select(guide,!preference.v14 && preference.guide==='4'?12:preference.guide,old && old!=='course'?12:0);
   select(alarm,preference.alarm,0);
   let speaker = preference.speaker==='m'?'m':'f';
   const rotate = el('nap-rotate');
@@ -158,15 +175,45 @@ export function initRest({beforeAudio, load, save}) {
   rise.checked = preference.rise ?? true;
   bed.value = preference.bed ?? 25;
   speech.value = preference.speech ?? 46;
-  const hasMusic = ()=>music.value!=='24';
-  const hasGuide = ()=>guide.value!=='4';
+  const hasMusic = ()=>music.value!=='60';
+  const hasGuide = ()=>guide.value!=='12';
   const files = {
     music:()=>'music-'+String(Number(music.value)+1).padStart(2,'0'),
     guide:()=>'guide-'+speaker+guide.value,
     wake:()=>'wake-'+(Number(alarm.value)+1),
     rise:()=>'rise-'+speaker,
   };
-  const layers = {music:new Audio(),guide:new Audio()};
+  const layers = {music:new Audio(),guide:new Audio(),next:new Audio()};
+  function blend(gain,left) {
+    const a=layers.music, b=layers.next;
+    a.volume=gain;
+    if(!nap.order || nap.muted || nap.demo) return;
+    const seconds=a.duration-a.currentTime;
+    if(!Number.isFinite(seconds)) return;
+    if(seconds<24 && !b.getAttribute('src') && left>seconds*1000){
+      const i=nap.order[0];
+      b.volume=0;
+      b.preload='auto';
+      b.src='./audio/nap/music-'+String(i+1).padStart(2,'0')+'.mp3';
+    }
+    if(seconds>9 || !b.getAttribute('src')) return;
+    if(!nap.joining) {
+      nap.joining=true;
+      b.play().catch(()=>{ if(nap && nap.state==='counting' && !nap.muted)
+        controls.status.textContent='续播受限，倒计时和唤醒仍保留。'; });
+    }
+    const fraction=clamp(Math.min(9-seconds,b.currentTime)/9);
+    a.volume=gain*Math.cos(fraction*Math.PI/2);
+    b.volume=gain*Math.sin(fraction*Math.PI/2);
+    if(seconds<.12 && b.currentTime>0){
+      a.pause();a.removeAttribute('src');a.load();
+      layers.next=a;layers.music=b;
+      nap.current=nap.order.shift();
+      if(!nap.order.length) nap.order=sequence(nap.current).slice(1);
+      nap.joining=false;
+      renderNap();
+    }
+  }
   const previews = [...document.querySelectorAll('[data-listen]')];
   let preview, previewTimer;
   function clearLayers() {
@@ -227,7 +274,7 @@ export function initRest({beforeAudio, load, save}) {
     for(const slider of [bed,speech]) slider.nextElementSibling.textContent=slider.value+'%';
     el('nap-caption').textContent=ringing?'该醒来啦':nap?'安静休息':'预计叫醒时间';
     controls.clock.textContent=nap?clockText(deadline-Date.now()):wake;
-    const summary=[hasMusic() && titles[music.value],hasGuide() && !nap?.quick && guides[guide.value]].filter(Boolean).join(' · ');
+    const summary=[hasMusic() && titles[nap?.current??music.value],hasGuide() && !nap?.quick && guides[guide.value]].filter(Boolean).join(' · ');
     el('nap-summary').textContent=!valid?'请选择未来 3 小时内的时间':ringing?wakeName:
       (nap?wake+' 叫醒':at.value?'按时叫醒':minutes+' 分钟')+' · '+(nap?.muted?'已静音':summary||'安静计时');
     controls.moon.hidden=el('nap-sample').hidden=Boolean(nap);
@@ -263,7 +310,7 @@ export function initRest({beforeAudio, load, save}) {
       const fade=clamp(left/(nap.demo?5000:18000));
       const talking=nap.guided && !layers.guide.ended && !nap.muted;
       const lift=clamp((age-(nap.sample?31000:77000))/4500);
-      layers.music.volume=bed.value/100*clamp(age/2800)*fade*(talking ? .58+.42*lift:1);
+      blend(bed.value/100*clamp(age/2800)*fade*(talking ? .58+.42*lift:1),left);
       layers.guide.volume=speech.value/100*clamp(left/3000);
       el('nap-caption').textContent=fade<1 && hasMusic() && !nap.muted?'音乐渐弱':talking?'放松引导':'安静休息';
       controls.clock.textContent=clockText(left);
@@ -304,7 +351,15 @@ export function initRest({beforeAudio, load, save}) {
     nap={state:'counting',deadline,start,demo:quick||sample,sample,quick,guided};
     controls.guideStatus.textContent=controls.bedtimeStatus.textContent='';
     controls.status.textContent=sample?'40 秒放松 · 20 秒唤醒':quick?'10 秒后开始提醒':'';
-    if(hasMusic()) playLayer('music',0,true);
+    if(hasMusic()){
+      nap.order=sequence(Number(music.value)).slice(1);
+      playLayer('music',0);
+    }
+    if (!buzz.checked) {
+      const wakeCache=new Audio('./audio/nap/'+files.wake()+'.mp3');
+      wakeCache.preload='auto';
+      nap.wakeCache=wakeCache;
+    }
     if(guided) playLayer('guide',speech.value/100);
     renderNap();
     updateClock();
@@ -354,7 +409,7 @@ export function initRest({beforeAudio, load, save}) {
   });
   function remember() {
     if(preview) clearLayers();
-    save('nap-preference',{minutes,speaker,music:music.value,guide:guide.value,alarm:alarm.value,
+    save('nap-preference',{v14:true,minutes,speaker,music:music.value,guide:guide.value,alarm:alarm.value,
       buzz:buzz.checked, rotate:rotate.checked, rise:rise.checked, bed:bed.value, speech:speech.value});
     if(!nap) controls.status.textContent='';
     renderNap();

@@ -8,6 +8,7 @@ const commit = process.env.GITHUB_SHA;
 const assets = {
   'style.css': /text\/css/,
   'app.js': /javascript/,
+  'studio.js': /javascript/,
   'rest.js': /javascript/,
   'sampling.js': /javascript/,
   'dream-voice.js': /javascript/,
@@ -21,8 +22,8 @@ const assets = {
   'audio/sleep-onset.wav': /audio\//,
   'audio/sleep-wake.wav': /audio\//,
   'audio/sleep-music.wav': /audio\//,
-  'audio/nap/music-24.mp3': /audio\//,
-  'audio/nap/guide-m3.mp3': /audio\//,
+  'audio/nap/music-60.mp3': /audio\//,
+  'audio/nap/guide-m11.mp3': /audio\//,
   'audio/nap/wake-1.mp3': /audio\//,
 };
 
@@ -43,7 +44,7 @@ async function checkSite() {
   const html = await homepage.text();
   assert.match(html, /data-preview="online"/);
   assert.match(html, /src="\.\/app\.js"/);
-  for (const title of ['夜醒复睡', '小憩', '梦记', '呼吸记录']) {
+  for (const title of ['夜醒复睡', '小憩', '梦记', '呼吸记录', '我的', 'AI 解析梦境', '音乐 · 60 首']) {
     assert.ok(html.includes(title), '未找到演示入口 ' + title);
   }
   const systemsPage = await fetchPage('systems.html');

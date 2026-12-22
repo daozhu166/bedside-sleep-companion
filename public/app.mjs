@@ -2,7 +2,7 @@ import {advance, clipSeconds, createSession, labels, offsetClocks, offsetsFromCl
 import {initRest} from './rest.mjs';
 import {initDreamVoice} from './dream-voice.mjs';
 import {checkRecords, renderReport as formatReport} from './report-facts.mjs';
-import {draftFromTemplate} from './demo-dream.mjs';
+import {api,initStudio,counts} from './studio.mjs';
 
 const el = id => document.getElementById(id);
 const on = (id, event, handler) => el(id).addEventListener(event, handler);
@@ -79,9 +79,12 @@ const oldDream = load('dream', {original:'',draft:''});
 function blankDream(id=crypto.randomUUID()) {
   return {id, date:Date.now(), original:'', drafts:{}, voiceCount:0, mood:''};
 }
-const journal = load('journal', [Object.assign(blankDream('current'), {
-  original:oldDream.original, drafts:{novel:oldDream.draft}
-})]);
+let space='';
+const journalKey=()=>space?'journal:'+space:'journal';
+const activeKey=()=>space?'active-dream:'+space:'active-dream';
+let journal = load('journal',[Object.assign(blankDream('current'),{
+  original:oldDream.original,drafts:{novel:oldDream.draft}
+})]).filter(x=>x.original||x.voiceCount||x.name||x.tags||x.reflect||x.insight||Object.values(x.drafts).some(Boolean));
 let dream = journal.find(item=>item.id===load('active-dream','')) ?? journal[0] ?? blankDream();
 let style='novel';
 let modelAvailable = false;
@@ -95,7 +98,9 @@ let playback = null;
 let reportReplay = null;
 let recordFilter = 'all';
 let feelings = load('feelings', {});
-const tabs = ['wake', 'rest', 'dream', 'night'];
+const tabs = ['wake', 'rest', 'dream', 'night','me'];
+initStudio(switchSpace,()=>dreamVoice.canSwitch());
+let filterDream='';
 const rest = initRest({beforeAudio() {
   clearPlayback();
   dreamVoice.pausePlayback();
@@ -262,7 +267,7 @@ async function post(path, payload) {
 }
 
 function refreshModelStatus() {
-  el('model-status').textContent = modelAvailable ? '已配置晨报与梦记创作模型。' : '模型尚未配置。可以查看本地取样结果。';
+  el('model-status').textContent = modelAvailable ? '已配置晨报模型。' : '模型尚未配置。可以查看本地取样结果。';
 }
 
 function renderReport(result) {
@@ -457,11 +462,14 @@ function listDreams() {
   const query=el('dream-search').value.trim().toLowerCase();
   const list=el('dream-list');
   list.replaceChildren();
+  el('journal-stats').textContent=counts(journal);
+  for(const btn of el('journal-filter').children)btn.setAttribute('aria-pressed',btn.value===filterDream);
   for (const item of journal) {
+    if(filterDream&&!item[filterDream])continue;
     const date=dateFormat.format(item.date)+' '+timeFormat.format(item.date);
-    const meta=[date,item.mood,item.voiceCount?item.voiceCount+' 段录音':''].filter(Boolean).join(' · ');
-    if (!(meta+item.original).toLowerCase().includes(query)) continue;
-    const row=button(item.original.trim().slice(0,26)||'语音梦记',()=>openDream(item));
+    const meta=[date,item.mood,item.star?'★':'',item.lucid?'清醒梦':'',item.tags,item.voiceCount?item.voiceCount+' 段录音':''].filter(Boolean).join(' · ');
+    if (!(meta+item.original+(item.name||'')).toLowerCase().includes(query)) continue;
+    const row=button(item.name||item.original.trim().slice(0,26)||'语音梦记',()=>openDream(item));
     row.append(node('small',meta));
     row.setAttribute('aria-pressed',item===dream);
     list.append(row);
@@ -471,20 +479,28 @@ function listDreams() {
 
 function saveDream() {
   const index=journal.indexOf(dream);
-  const hasContent=dream.original.trim()||dream.voiceCount||Object.values(dream.drafts).some(Boolean);
+  const hasContent=dream.original.trim()||dream.voiceCount||dream.name||dream.tags||dream.reflect||dream.insight||Object.values(dream.drafts).some(Boolean);
   if(hasContent && index<0) journal.unshift(dream);
   if(!hasContent && index>=0) journal.splice(index,1);
-  if(save('journal',journal)){
-    save('active-dream',dream.id);
-    localStorage.removeItem(storePrefix+'dream');
+  if(save(journalKey(),journal)){
+    save(activeKey(),dream.id);
+    if(!space)localStorage.removeItem(storePrefix+'dream');
     el('dream-save').textContent='已自动保存到本机';
   }else el('dream-save').textContent='浏览器无法保存，请先复制文字。';
   listDreams();
 }
 
 function renderDream() {
+  for(const key of ['name','tags','reflect'])el('dream-'+key).value=dream[key]??'';
+  for(const key of ['star','lucid'])el('dream-'+key).checked=!!dream[key];
+  el('dream-insight').textContent=dream.insight??'';
+  el('movie-panel').hidden=el('movie-url').hidden=true;
+  el('movie-text').value='';
+  el('movie-url').removeAttribute('href');
+  el('movie-check').hidden=!dream.videos?.[style];
+  el('movie-msg').textContent=dream.videos?.[style]?'任务 · '+dream.videos[style]:'';
   el('dream-text').value=dream.original;
-  el('dream-date').textContent=dateFormat.format(dream.date)+' '+timeFormat.format(dream.date);
+  el('dream-date').textContent=(space?'个人 · ':'访客 · ')+dateFormat.format(dream.date)+' '+timeFormat.format(dream.date);
   el('draft-text').value=dream.drafts[style]??'';
   el('draft-block').hidden=!Object.hasOwn(dream.drafts,style) || !dream.drafts[style];
   for (const item of el('dream-style').children) item.setAttribute('aria-pressed',item.value===style);
@@ -492,13 +508,31 @@ function renderDream() {
   listDreams();
 }
 
+function switchSpace(next,erase=false){
+  const prior=dream;
+  if(erase && space){
+    dreamVoice.clearIds(journal.map(item=>item.id)).catch(()=>alert('未能清理原声，请检查浏览器站点数据。'));
+    localStorage.removeItem(storePrefix+journalKey());localStorage.removeItem(storePrefix+activeKey());
+  }
+  space=next;
+  journal=load(journalKey(),[]);
+  el('dream-search').value='';filterDream='';
+  let active=journal.find(entry=>entry.id===load(activeKey(),''))??journal[0]??blankDream();
+  if(space && prior.original.trim() && confirm('将当前访客梦境的原文、标签和心情复制到个人梦记簿？不包含录音，访客原稿保留。')){
+    active={...blankDream(),original:prior.original,tags:prior.tags,name:prior.name,lucid:prior.lucid,star:prior.star,mood:prior.mood};
+  }
+  openDream(active);saveDream();
+  el('dream-consent').checked=false;
+  el('movie-text').value='';
+}
 function openDream(item) {
   if(!dreamVoice.canSwitch()) return;
   dreamVersion++;
   dream=item;
   style='novel';
-  save('active-dream',dream.id);
+  save(activeKey(),dream.id);
   el('dream-consent').checked=false;
+  el('insight-msg').textContent='';
   el('dream-message').textContent=el('dream-save').textContent='';
   el('dream-create').disabled=false;
   renderDream();
@@ -506,45 +540,79 @@ function openDream(item) {
   el('dream-title').scrollIntoView({block:'start'});
 }
 
-async function generateDream() {
-  if (!el('dream-text').value.trim()) {
-    el('dream-message').textContent = '先记下几句，再生成草稿。';
-    el('dream-text').focus();
-    return;
-  }
-  if (dream.drafts[style] && !confirm('替换当前风格的草稿？原文和其他风格会保留。')) return;
-  if (onlineDemo) {
-    dream.drafts[style] = draftFromTemplate(dream.original,style);
-    renderDream();
-    saveDream();
-    el('dream-message').textContent = '模板草稿已生成，可继续编辑。';
-    return;
-  }
-  if (!el('dream-consent').checked) {
-    el('dream-message').textContent = '请先同意发送这条梦记。';
-    return;
-  }
-  const token = ++dreamVersion;
-  const current = dream.original;
-  el('dream-create').disabled = true;
-  el('dream-message').textContent = '正在生成草稿…';
-  try {
-    const result = await post('dream', {dream: current, style, allowModel: true});
-    if (token !== dreamVersion) return;
-    if (result.kind === 'ai') {
-      dream.drafts[style] = result.draft;
-      renderDream();
-      saveDream();
-      el('dream-message').textContent = '草稿已生成。可以编辑，也可以回看原稿。';
-    } else {
-      el('dream-message').textContent = result.reason;
+async function generateDream(analysis=false) {
+  const message=el(analysis?'insight-msg':'dream-message'), target=dream, kind=style;
+  const trigger=el(analysis?'dream-inspect':'dream-create');
+  if (!dream.original.trim()) {message.textContent='先写下一个片段。';el('dream-text').focus();return;}
+  if (!el('dream-consent').checked) {message.textContent='请先勾选本篇文字授权。';return;}
+  const existing=analysis?dream.insight:dream.drafts[kind];
+  if(existing && !confirm('生成成功后将替换当前结果，保留原梦。继续吗？'))return;
+  const input=()=>target.original+'\n心情：'+target.mood+'\n标签：'+(target.tags||'')+(target.lucid?'\n清醒梦':'');
+  const text=input();
+  trigger.disabled=true;
+  message.textContent='正在请求文字模型…';
+  try{
+    const out=await api(analysis?'analysis':kind,{text,consent:true});
+    if(target!==dream||kind!==style)return;
+    if(text!==input()||existing!==(analysis?target.insight:target.drafts[kind])){
+      message.textContent='内容已修改，未覆盖，请重新生成。';return;
     }
-  } catch {
-    if (token === dreamVersion) el('dream-message').textContent = '暂时无法生成，已保留原稿，可以重试。';
-  } finally {
-    if (token === dreamVersion) el('dream-create').disabled = false;
-  }
+    if(analysis)target.insight=out.text;
+    else target.drafts[kind]=out.text;
+    renderDream();saveDream();
+    message.textContent=analysis?'AI 解析 · 供个人反思':'AI 已创作，可以修改后制作视频。';
+  }catch(e){if(target===dream)message.textContent=e.message;}
+  finally{trigger.disabled=false;}
 }
+on('dream-inspect','click',()=>generateDream(true));
+on('dream-write','click',()=>{el('draft-block').hidden=false;el('draft-text').focus();});
+for(const key of ['name','tags','reflect','star','lucid']){
+  const field=el('dream-'+key);
+  field.oninput=()=>{
+    dream[key]=field.type==='checkbox'?field.checked:field.value;
+    saveDream();
+  };
+}
+for(const item of el('journal-filter').children)item.onclick=()=>{filterDream=item.value;listDreams();};
+on('movie-edit','click',()=>{
+  const text=el('draft-text').value.trim();
+  if(!text){el('movie-msg').textContent='先写下一个镜头或一段创作稿。';return;}
+  el('movie-panel').hidden=false;
+  el('movie-text').value=text.slice(0,900);
+  el('movie-text').focus();
+});
+on('movie-submit','click',async()=>{
+  const target=dream, kind=style, text=el('movie-text').value.trim();
+  if(!text||!confirm('发送画面说明到 Runway 生成 5 秒视频？可能收费。'+(target.videos?.[kind]?'将替换此稿的任务编号。':'')))return;
+  el('movie-submit').disabled=true;
+  el('movie-msg').textContent='正在提交，请勿重复生成…';
+  try{
+    const {id}=await api('video',{consent:true,text});
+    if(!journal.includes(target))return;
+    (target.videos??={})[kind]=id;
+    saveDream();
+    if(target===dream && kind===style){
+      el('movie-panel').hidden=true;el('movie-check').hidden=false;
+      el('movie-url').hidden=true;
+      el('movie-msg').textContent='任务已提交 · '+id+'，稍后查看进度。';
+    }
+  }catch(e){if(target===dream)el('movie-msg').textContent=e.message;}
+  finally{el('movie-submit').disabled=false;}
+});
+on('movie-check','click',async()=>{
+  const id=dream.videos?.[style];
+  if(!id)return;
+  el('movie-check').disabled=true;
+  try{
+    const result=await api('status',{id});
+    if(dream.videos?.[style]!==id)return;
+    if(result.url?.startsWith('https://')){
+      el('movie-url').href=result.url;el('movie-url').hidden=false;
+      el('movie-msg').textContent='生成完成';
+    }else el('movie-msg').textContent=['FAILED','CANCELED'].includes(result.status)?'任务未完成，请检查服务商记录。':'视频制作中，稍后再查看。';
+  }catch(e){el('movie-msg').textContent=e.message;}
+  finally{el('movie-check').disabled=false;}
+});
 
 function changeDreamDraft(key, value) {
   dreamVersion++;
@@ -615,7 +683,7 @@ on('record-consent', 'change', () => { if (!el('record-consent').checked) finish
 on('sim-step', 'click', stepSimulation);
 on('sim-pause', 'click', togglePause);
 on('sim-end', 'click', finishSimulation);
-on('dream-create', 'click', generateDream);
+on('dream-create','click',()=>generateDream(false));
 on('dream-search','input',listDreams);
 on('dream-new','click',()=>openDream(blankDream()));
 on('dream-delete','click',async()=>{
@@ -624,8 +692,8 @@ on('dream-delete','click',async()=>{
     await dreamVoice.erase();
     const index=journal.indexOf(dream);
     if(index>=0) journal.splice(index,1);
-    if(!save('journal',journal)) throw Error();
-    localStorage.removeItem(storePrefix+'dream');
+    if(!save(journalKey(),journal)) throw Error();
+    if(!space)localStorage.removeItem(storePrefix+'dream');
     openDream(journal[0]??blankDream());
   } catch { el('dream-save').textContent='删除未完成，请重试。'; }
 });
@@ -667,10 +735,8 @@ el('systems-link').hidden = false;
 if (onlineDemo) {
   el('preview-footer').textContent = '床头睡眠伴侣 · V' + document.documentElement.dataset.version + ' 在线演示';
   el('dream-creation-note').textContent = '三种风格独立保存，随时切换、修改或复制。';
-  el('dream-create').textContent = '用模板生成草稿';
-  el('dream-model-option').hidden = true;
   el('report-model-option').hidden = true;
-  el('model-status').textContent = '在线演示使用样例取样与本地创作模板。';
+  el('model-status').textContent = '在线演示使用样例取样。梦记的模型请在「我的」配置。';
 } else {
   fetch('./api/config').then(response => response.json()).then(config => {
     modelAvailable = config.modelAvailable === true;

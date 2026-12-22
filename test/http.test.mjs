@@ -28,12 +28,12 @@ test('原型通过 HTTP 提供四个入口和音频资源', async t => {
   assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
 });
 
-test('小憩 24 首音乐、8 条引导、4 首唤醒和两条提示均独立可访问', async t => {
+test('小憩 60 首音乐、24 条引导、4 首唤醒和两条提示均独立可访问', async t => {
   const origin = await startApp(t);
   const names = [
-    ...Array.from({length:24}, (_,i) => 'music-'+String(i+1).padStart(2,'0')),
+    ...Array.from({length:60}, (_,i) => 'music-'+String(i+1).padStart(2,'0')),
     ...[1,2,3,4].map(n => 'wake-'+n),
-    ...['f','m'].flatMap(s => ['rise-'+s,...[0,1,2,3].map(n => 'guide-'+s+n)]),
+    ...['f','m'].flatMap(s => ['rise-'+s,...Array.from({length:12},(_,n) => 'guide-'+s+n)]),
   ];
   for(const name of names) {
     const result = await fetch(origin+'/audio/nap/'+name+'.mp3');

@@ -168,6 +168,9 @@ export function initDreamVoice(beforeAudio, changed) {
       status.textContent='请先停止录音并等待保存。';
       return false;
     },
+    async clearIds(ids){
+      if(ids.length)await voiceStorage('readwrite',store=>ids.map(id=>store.delete(id)).at(-1));
+    },
     async erase(){
       busy=true;
       try {await voiceStorage('readwrite',store=>store.delete(key));}

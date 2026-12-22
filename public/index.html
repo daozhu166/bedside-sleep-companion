@@ -22,6 +22,7 @@
       <button type="button" id="rest-tab" class="tab" aria-controls="rest">小憩</button>
       <button type="button" id="dream-tab" class="tab" aria-controls="dream">梦记</button>
       <button type="button" id="night-tab" class="tab" aria-controls="night">呼吸记录</button>
+      <button type="button" id="me-tab" class="tab" aria-controls="me">我的</button>
     </nav>
     <main>
       <section id="wake" aria-labelledby="wake-title">
@@ -90,10 +91,10 @@
                 <button value="20">20 分</button><button value="30">30 分</button>
               </div>
               <label class="arrival">按时叫醒<input type="time" id="nap-at" aria-label="指定叫醒时刻"></label>
-              <h2>休息时听什么</h2>
-              <div class="nap-row"><label for="nap-music">音乐 · 24 首</label><select id="nap-music"></select><button class="listen" data-listen="music">试听</button></div>
-              <label class="choice"><input type="checkbox" id="nap-rotate">每次小憩后换一首同风格音乐</label>
-              <div class="nap-row"><label for="nap-guide">引导</label><select id="nap-guide"></select><button class="listen" data-listen="guide">试听</button></div>
+              <h2>休息时听什么</h2><p class="subtle small">选一首开场，之后按调性渐变衔接，整轮不重复。</p>
+              <div class="nap-row"><label for="nap-music">音乐 · 60 首</label><select id="nap-music"></select><button class="listen" data-listen="music">试听</button></div>
+              <label class="choice"><input type="checkbox" id="nap-rotate">下次从同风格的下一首开始</label>
+              <div class="nap-row"><label for="nap-guide">引导 · 12 套</label><select id="nap-guide"></select><button class="listen" data-listen="guide">试听</button></div>
               <div id="nap-voices" class="segments"><button value="f">柔和女声</button><button value="m">低沉男声</button></div>
               <details id="nap-wake-options">
                 <summary id="nap-wake-label">怎样醒来</summary>
@@ -131,8 +132,14 @@
             <div id="dream-voice"></div>
             <label class="field" for="dream-text">还记得哪些片段？</label>
             <textarea id="dream-text" maxlength="6000" rows="6" placeholder="一句话、一个画面，或刚醒时的感觉。"></textarea>
+            <input type="text" id="dream-name" placeholder="给梦起个名字（可选）" aria-label="梦境标题" maxlength="60">
             <div id="moods" class="segments">
               <button>平静</button><button>开心</button><button>惊奇</button><button>紧张</button>
+            </div>
+            <input type="text" id="dream-tags" aria-label="梦境线索" placeholder="线索 · 例如 海边、车站、飞行" maxlength="180">
+            <div class="actions">
+              <label class="choice"><input type="checkbox" id="dream-lucid">清醒梦</label>
+              <label class="choice"><input type="checkbox" id="dream-star">★ 收藏</label>
             </div>
             <div class="section-title diary-tools">
               <button id="import-dream" type="button">试试示例梦境</button>
@@ -141,27 +148,94 @@
             <p id="dream-save" class="subtle small" role="status"></p>
           </section>
           <div class="diary-side">
+          <section class="card dream-card">
+            <div class="section-title"><h2>读懂这场梦</h2><a class="studio-link" href="#me">配置 AI</a></div>
+            <p class="subtle small">从情绪和画面探索不同联想。解析只供反思，不作诊断或预言。</p>
+            <label class="choice" id="dream-model-option"><input id="dream-consent" type="checkbox">允许解析与创作发送本篇文字、情绪和线索</label>
+            <button class="button primary" id="dream-inspect">AI 解析梦境</button>
+            <p id="insight-msg" role="status"></p>
+            <p id="dream-insight"></p>
+            <textarea id="dream-reflect" rows="2" aria-label="个人联想" placeholder="这让我想起了什么？"></textarea>
+          </section>
           <section class="card dream-card" aria-labelledby="dream-creation-title">
             <h2 id="dream-creation-title">把梦写成故事</h2>
             <p class="subtle small" id="dream-creation-note">原稿单独保留。AI 补写的情节会标出，可以再改。</p>
             <div id="dream-style" class="segments">
               <button value="novel">小说</button><button value="essay">散文</button><button value="film">电影分镜</button>
             </div>
-            <label class="choice" id="dream-model-option"><input id="dream-consent" type="checkbox">允许把这条文字原稿发送给模型</label>
-            <button class="button outline" id="dream-create" type="button">生成可编辑草稿</button>
+            <button class="button outline" id="dream-create" type="button">AI 即时创作</button>
+            <button class="button outline" id="dream-write">自己写一稿</button>
             <p id="dream-message" class="small" role="status"></p>
             <div id="draft-block" hidden>
               <label class="field" for="draft-text">可编辑草稿</label>
               <textarea id="draft-text" rows="7"></textarea>
               <button class="button outline" id="copy-story">复制这一稿</button>
+              <button class="button outline" id="movie-edit">制作视频</button>
+              <div id="movie-panel" hidden>
+                <label for="movie-text">一个 5 秒横屏镜头 · 可修改</label>
+                <textarea id="movie-text" maxlength="950" rows="4"></textarea>
+                <p class="small subtle">从当前编辑稿提取前 900 字。仅发送上框文字给 Runway，可能收费。</p>
+                <button class="button primary" id="movie-submit">确认生成视频</button>
+              </div>
+              <button class="button outline" id="movie-check" hidden>查看视频任务</button>
+              <p id="movie-msg" role="status"></p>
+              <a id="movie-url" class="studio-link" hidden target="_blank" rel="noopener noreferrer">打开并保存视频 · 链接有时效</a>
             </div>
           </section>
           <section class="card">
-            <h2>梦记簿</h2>
-            <input type="search" id="dream-search" aria-label="搜索梦记" placeholder="搜索原文、心情或日期">
+            <h2>梦记簿</h2><p id="journal-stats" class="subtle small"></p>
+            <div class="segments" id="journal-filter"><button value="">全部</button><button value="star">收藏</button><button value="lucid">清醒梦</button></div>
+            <input type="search" id="dream-search" aria-label="搜索梦记" placeholder="搜索标题、原文、标签或心情">
             <div id="dream-list"></div>
           </section>
           </div>
+        </div>
+      </section>
+      <section id="me" hidden aria-labelledby="me-title">
+        <div class="page-heading"><h1 id="me-title">我的</h1></div>
+        <div class="content-grid">
+          <div class="diary-side">
+            <section class="card profile-box">
+              <h2 id="member-title">个人账号</h2>
+              <div id="login-panel">
+                <p class="subtle small">网页账号管理个人资料和模型密钥。个人梦记与访客梦记分开，仅保存在此浏览器，尚未加密或跨设备同步。请使用私人设备。</p>
+                <div id="backend-panel" hidden>
+                  <p class="small">GitHub Pages 仅提供前端。使用已部署的个人后台，或在电脑启动随附的本地版。安卓可直接配置。</p>
+                  <label>可信后台网址<input id="member-host" type="url" placeholder="https://你的后台域名"></label>
+                  <p class="subtle small">账号、密码和密钥将发给此后台。仅填写你自己管理的服务。</p>
+                </div>
+                <label>账号<input id="member-name" type="text" autocomplete="username" placeholder="3–36 位英文字母或数字"></label>
+                <label>密码<input id="member-password" type="password" autocomplete="current-password" placeholder="至少 12 位"></label>
+                <div class="actions"><button class="button primary" id="member-login">登录</button><button class="button outline" id="member-signup">创建账号</button></div>
+              </div>
+              <div id="profile-panel" hidden>
+                <label>昵称<input id="member-nick" type="text" maxlength="32"></label>
+                <label>小憩目标<select id="member-goal"><option value="10">10 分钟</option><option value="15">15 分钟</option><option value="20">20 分钟</option><option value="30">30 分钟</option></select></label>
+                <button class="button outline" id="member-logout">退出登录</button>
+                <details><summary>修改密码 / 删除账号</summary>
+                  <label>原密码<input type="password" id="member-old"></label>
+                  <label>新密码<input type="password" id="member-next"></label>
+                  <div class="actions"><button class="button outline" id="member-change">修改密码</button><button class="button outline" id="member-delete">删除账号</button></div>
+                </details>
+              </div>
+              <p id="member-msg" role="status"></p>
+            </section>
+          </div>
+          <section class="card profile-box">
+            <h2>AI 工作室</h2>
+            <p class="small subtle" id="member-state">登录后配置文字和视频服务。密钥仅发往个人后台，使用前请确认网址。</p>
+            <fieldset id="model-fields" disabled>
+              <label>文字服务<select id="member-provider"><option>DeepSeek</option><option>OpenAI</option></select></label>
+              <label>模型 ID<input id="member-model" type="text" value="deepseek-flash"></label>
+              <label>文字 API Key<input id="member-text" type="password" autocomplete="off" placeholder="留空保留已存密钥"></label>
+              <label>Runway API Key · 视频<input id="member-video" type="password" autocomplete="off" placeholder="可稍后配置"></label>
+              <div class="actions"><label class="choice"><input type="checkbox" id="remove-text">清除文字密钥</label><label class="choice"><input type="checkbox" id="remove-video">清除视频密钥</label></div>
+              <button class="button primary" id="member-save">保存资料和配置</button>
+              <div class="actions"><button class="button outline" id="test-text">测试文字</button><button class="button outline" id="test-video">测试视频连接</button></div>
+              <p class="small subtle">先保存再测试。文字测试可能计费，视频测试仅查询账号。</p>
+            </fieldset>
+            <p id="model-msg" role="status"></p>
+          </section>
         </div>
       </section>
       <section id="night" aria-labelledby="night-title" hidden>
@@ -212,7 +286,7 @@
     </main>
     <div class="footer">
       <a class="button outline" href="https://github.com/daozhu166/bedside-sleep-companion/releases/latest/download/Bedside-Companion.apk">下载安卓测试版 · 手机真实录音</a>
-      <footer id="preview-footer" class="footer">床头睡眠伴侣 · V0.13 互动预览</footer>
+      <footer id="preview-footer" class="footer">床头睡眠伴侣 · V0.14 互动预览</footer>
     </div>
   </div>
 

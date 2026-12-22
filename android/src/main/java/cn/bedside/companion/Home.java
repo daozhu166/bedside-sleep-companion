@@ -34,12 +34,19 @@ public final class Home extends Activity {
     String lastState="";
     EditText note;
     boolean analyzing;
-    final String[] tabs={"呼吸","复睡","小憩","梦记"};
+    final String[] tabs={"呼吸","复睡","小憩","梦记","我的"};
     final String[] symptoms={"他人反复看到我睡着后呼吸停顿","反复喘醒或憋醒","白天经常明显嗜睡","经常大声打鼾","现在严重呼吸困难"};
 
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         data=getSharedPreferences("bedside",MODE_PRIVATE);
+        if(!data.getBoolean("music14",false)){
+            SharedPreferences.Editor upgrade=data.edit().putBoolean("music14",true);
+            if(data.getInt("napTrack",-1)==24)upgrade.putInt("napTrack",60);
+            if(data.getInt("napGuide",-1)==4)upgrade.putInt("napGuide",12);
+            upgrade.apply();
+        }
+        studio=new Studio(this);
         tab=data.getInt("tab",0);
         selected=data.getLong("latest",0);
         dream=data.getLong("draft",0);
@@ -172,16 +179,24 @@ public final class Home extends Activity {
             ui.postDelayed(this,600);
         }
     };
-    @Override protected void onResume(){super.onResume();ui.post(pulse);}
+    @Override protected void onResume(){
+        super.onResume();
+        if(studio.background>0 && SystemClock.elapsedRealtime()-studio.background>=300000 && studio.unlocked){
+            studio.unlocked=false;draw();
+        }
+        studio.background=0;
+        ui.post(pulse);
+    }
     @Override protected void onPause(){ui.removeCallbacks(pulse);super.onPause();}
     @Override protected void onStop(){
         if(recorder!=null) stopDream();
         cancelSpeech();
         stopAudition();
         stopClip();
+        studio.background=SystemClock.elapsedRealtime();
         super.onStop();
     }
-    @Override protected void onDestroy(){analyzer.shutdown();super.onDestroy();}
+    @Override protected void onDestroy(){analyzer.shutdown();studio.io.shutdown();super.onDestroy();}
     void draw(){
         lastState=state();
         live=null;
@@ -196,8 +211,8 @@ public final class Home extends Activity {
         page.setPadding(dp(18),dp(14),dp(18),dp(24));
         scroll.addView(page);
         group=page;
-        label("☾   床头睡眠伴侣     /     仅存本机",13,MINT);
-        label(new String[]{"今晚的呼吸","陪我再睡一会儿","小憩","梦记"}[tab],27,INK);
+        label("☾   床头睡眠伴侣     /     本机优先",13,MINT);
+        label(new String[]{"今晚的呼吸","陪我再睡一会儿","小憩","梦记","我的"}[tab],27,INK);
         if(Rest.running!=null) activeRest(Rest.running);
         if(listening && audition==null) primary("停止回放",this::stopClip);
         if(Night.running!=null){
@@ -208,7 +223,13 @@ public final class Home extends Activity {
         if(symptom(4) && tab==0) label(advice(),17,GOLD);
         if(tab==0) breathing();
         if(tab==1 || tab==2) rest();
-        if(tab==3) diary();
+        if(tab==3 || tab==4)getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        if(tab==3){
+            if(studio.protectedMode())studio.gate(false);
+            else diary();
+        }
+        if(tab==4)studio.profile();
         group=page;
         String version="";
         try {version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception ignored){}
@@ -220,6 +241,7 @@ public final class Home extends Activity {
         for(int i=0;i<tabs.length;i++){
             int target=i;
             button(nav,tabs[i],tab==i,()->{
+                studio.focus=0;
                 if(recorder!=null) stopDream();
                 cancelSpeech();
                 stopClip();
@@ -385,18 +407,18 @@ public final class Home extends Activity {
     }
     private long wakeAt;
     private static final int[] MINUTES={10,15,20,30};
-    private static final String[] MUSIC={"湖边来信","午后微光","玻璃雨滴","窗台月影","庭院深处","白色琴房","松间小径","纸船慢行","木屋灯火","山谷回音","旧时庭院","弦上星光","夜航云海","远山薄雾","极光漫步","星河浮岛","蓝色时刻","月面漂流","浅湾潮汐","微雨落叶","竹林听风","溪流过石","雪夜炉边","雨后海岸","无音乐"};
+    static final String[] MUSIC={"湖边来信","午后微光","玻璃雨滴","窗台月影","庭院深处","白色琴房","松间小径","纸船慢行","木屋灯火","山谷回音","旧时庭院","弦上星光","夜航云海","远山薄雾","极光漫步","星河浮岛","蓝色时刻","月面漂流","浅湾潮汐","微雨落叶","竹林听风","溪流过石","雪夜炉边","雨后海岸","晨雾码头","南岸白帆","星光搁浅","沙滩足迹","灯塔以北","日落之前","风吹麦田","山谷里的家","木窗小调","叶间碎光","斜阳小径","长椅与猫","冰湖回声","雪融时分","蓝色玻璃","极夜微光","透明海湾","远方的雪","云端车站","月台灯影","山间慢车","夜行列车","车窗的雨","归途晚霞","空山回响","青苔石阶","西窗晚风","竹影深深","溪畔停舟","静夜远钟","午睡时分","风里的信","空白画纸","旧书页","第七朵云","回到花园","无音乐"};
     private static final String[] ALARMS={"晨光琴键","晴日木铃","远岸竖琴","春晓风铃"};
-    private static final String[] GUIDES={"松开身体","放下工作","自在呼吸","湖边漫游","无人声"};
+    private static final String[] GUIDES={"松开身体","放下工作","自在呼吸","湖边漫游","旅途暂歇","放松双眼","放下对话","檐下听雨","聆听留白","松林散步","午后光影","掌心温度","无人声"};
     private static final String[] VOICES={"柔和女声","低沉男声"};
-    private static final String[] GENRES={"轻柔琴键","温暖木弦","云海长音","自然声景"};
+    private static final String[] GENRES={"轻柔琴键","温暖木弦","云海长音","自然声景","海岸微风","原野木琴","水晶泛音","旅途低鸣","山间笛韵","静谧琴房"};
     private int musicIndex(){
         int old=data.getInt("napChoice",-1);
-        return data.getInt("napTrack",old==3?24:old==0?18:0);
+        return data.getInt("napTrack",old==3?60:old==0?18:0);
     }
     private int guideIndex(){
         int old=data.getInt("napChoice",-1);
-        return data.getInt("napGuide",old<0 || old==1 ? 0:4);
+        return data.getInt("napGuide",old<0 || old==1 ? 0:12);
     }
     private String trackPath(int n){return String.format(Locale.US,"nap/music-%02d.mp3",n+1);}
     private String voiceCode(){return data.getInt("napSpeaker",0)==0?"f":"m";}
@@ -421,8 +443,8 @@ public final class Home extends Activity {
         });
     }
     private void mixControls(Rest session){
-        if(musicIndex()!=24) slider("napMusicLevel","音乐",musicLevel(),session);
-        if(guideIndex()!=4) slider("napSpeechLevel","人声",speechLevel(),session);
+        if(musicIndex()!=60) slider("napMusicLevel","音乐",musicLevel(),session);
+        if(guideIndex()!=12) slider("napSpeechLevel","人声",speechLevel(),session);
     }
     private MediaPlayer audition;
     private final Runnable stopSample=this::stopAudition;
@@ -450,9 +472,9 @@ public final class Home extends Activity {
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle(title)
             .setSingleChoiceItems(labels,current,(d,i)->{
                 chosen[0]=i;
-                if(key.equals("napTrack")) audition(i==24 ? null:trackPath(i),musicLevel()/100f);
-                if(key.equals("napGuide")) audition(i==4 ? null:"nap/guide-"+voiceCode()+i+".mp3",speechLevel()/100f);
-                if(key.equals("napSpeaker")) audition("nap/guide-"+(i==0?"f":"m")+Math.min(guideIndex(),3)+".mp3",speechLevel()/100f);
+                if(key.equals("napTrack")) audition(i==60 ? null:trackPath(i),musicLevel()/100f);
+                if(key.equals("napGuide")) audition(i==12 ? null:"nap/guide-"+voiceCode()+i+".mp3",speechLevel()/100f);
+                if(key.equals("napSpeaker")) audition("nap/guide-"+(i==0?"f":"m")+Math.min(guideIndex(),11)+".mp3",speechLevel()/100f);
                 if(key.equals("napWake")) audition("nap/wake-"+(i+1)+".mp3",.55f);
             }).setPositiveButton("使用",(d,w)->{
                 data.edit().putInt(key,chosen[0]).apply();
@@ -463,8 +485,8 @@ public final class Home extends Activity {
     }
     private void chooseMusic(){
         String[] titles=MUSIC.clone();
-        for(int i=0;i<24;i++) titles[i]=GENRES[i/6]+"  ·  "+MUSIC[i];
-        picker("napTrack","24 首音乐 · 点选试听",titles,musicIndex());
+        for(int i=0;i<60;i++) titles[i]=GENRES[i/6]+"  ·  "+MUSIC[i];
+        picker("napTrack","60 首音乐 · 点选试听",titles,musicIndex());
     }
     private TextView stage;
     private void activeRest(Rest session){
@@ -525,15 +547,16 @@ public final class Home extends Activity {
         hint(mixName()+"    ·    "+(vibrate?"仅振动":ALARMS[data.getInt("napWake",0)]));
         action("60 秒体验 · 放松到唤醒",()->startNap(true,false));
         card("选择声音");
-        action("音乐  ·  "+MUSIC[musicIndex()]+"    /    24 首",this::chooseMusic);
-        if(musicIndex()!=24){
+        hint("从选中的音乐开始，按调性自动衔接。每首只播放一次，听完一轮再重排。");
+        action("音乐  ·  "+MUSIC[musicIndex()]+"    /    60 首",this::chooseMusic);
+        if(musicIndex()!=60){
             CheckBox rotate=add(group,new CheckBox(this),4);
             rotate.setText("每次小憩后换一首同风格音乐");
             rotate.setChecked(data.getBoolean("napRotate",false));
             rotate.setOnCheckedChangeListener((v,on)->data.edit().putBoolean("napRotate",on).apply());
         }
-        action("引导  ·  "+GUIDES[guideIndex()],()->picker("napGuide","放松引导 · 点选试听",GUIDES,guideIndex()));
-        if(guideIndex()!=4){
+        action("引导  ·  "+GUIDES[guideIndex()]+"   /   12 套",()->picker("napGuide","放松引导 · 点选试听",GUIDES,guideIndex()));
+        if(guideIndex()!=12){
             int speaker=data.getInt("napSpeaker",0);
             action(VOICES[speaker],()->picker("napSpeaker","选择音色",VOICES,speaker));
         }
@@ -542,7 +565,7 @@ public final class Home extends Activity {
         if(!vibrate){
             int alarm=data.getInt("napWake",0);
             action("渐强旋律  ·  "+ALARMS[alarm],()->picker("napWake","唤醒旋律 · 点选试听",ALARMS,alarm));
-            if(guideIndex()!=4){
+            if(guideIndex()!=12){
                 CheckBox cue=add(group,new CheckBox(this),4);
                 cue.setText("旋律响起后，轻声提醒一次");
                 cue.setChecked(data.getBoolean("napRise",true));
@@ -576,11 +599,11 @@ public final class Home extends Activity {
         int music=musicIndex(), guide=guideIndex();
         String speaker=voiceCode();
         Intent intent=new Intent(this,Rest.class).putExtra("nap",true).putExtra("demo",demo||sample).putExtra("sample",sample)
-            .putExtra("vibrateOnly",data.getBoolean("buzzOnly",false)).putExtra("title",mixName())
-            .putExtra("minutes",MINUTES[napIndex()]).putExtra("file",music==24?"quiet":trackPath(music))
+            .putExtra("vibrateOnly",data.getBoolean("buzzOnly",false)).putExtra("title",mixName()).putExtra("track",music)
+            .putExtra("minutes",MINUTES[napIndex()]).putExtra("file",music==60?"quiet":trackPath(music))
             .putExtra("volume",musicLevel()/100f).putExtra("narration",speechLevel()/100f)
             .putExtra("alarm","nap/wake-"+(data.getInt("napWake",0)+1)+".mp3");
-        if(guide!=4){
+        if(guide!=12){
             if(!demo) intent.putExtra("guide","nap/guide-"+speaker+guide+".mp3");
             if(data.getBoolean("napRise",true)) intent.putExtra("wakeVoice","nap/rise-"+speaker+".mp3");
         }
@@ -634,10 +657,11 @@ public final class Home extends Activity {
     }
     private File segment;
     private final String[] styles={"小说","散文","电影分镜"};
-    private int style;
+    int style;
+    Studio studio;
     private android.speech.SpeechRecognizer speech;
 
-    private ArrayList<File> recordings(long id){
+    ArrayList<File> recordings(long id){
         ArrayList<File> result=new ArrayList<>();
         String name="dream-"+id;
         File[] files=getFilesDir().listFiles((dir,f)->f.equals(name+".m4a") || (f.startsWith(name+"_") && f.endsWith(".m4a")));
@@ -656,7 +680,7 @@ public final class Home extends Activity {
         LinearLayout panel=box(true);
         panel.setPadding(dp(16),0,dp(16),dp(10));
         EditText search=add(panel,new EditText(this),8);
-        search.setHint("搜索原文、心情或日期");
+        search.setHint("搜索标题、标签、心情、收藏或清醒梦");
         ScrollView scroll=add(panel,new ScrollView(this),0);
         LinearLayout list=box(true);
         scroll.addView(list);
@@ -667,7 +691,7 @@ public final class Home extends Activity {
             for(long id:dates("dream.")){
                 String original=data.getString("dream."+id,"").trim();
                 String mood=data.getString("mood."+id,"");
-                String title=format(id)+"  "+mood;
+                String title=format(id)+"  "+mood+"  "+studio.meta(id);
                 if(!(title+original).toLowerCase(Locale.ROOT).contains(query)) continue;
                 String brief=original.isEmpty()?"语音梦记":original.replace('\n',' ');
                 button(list,title+"\n"+brief.substring(0,Math.min(26,brief.length())),id==dream,()->{
@@ -730,6 +754,8 @@ public final class Home extends Activity {
             });
         }
         hint("文字自动保存 · 心情可选");
+        studio.details(id);
+        LinearLayout insightPanel=group;
         card("把梦写下来");
         String legacy="story."+id;
         if(data.contains(legacy)){
@@ -750,19 +776,28 @@ public final class Home extends Activity {
             });
         }
         story(content,id);
+        if(studio.focus!=0){
+            View target=studio.focus==1?insightPanel:content;
+            studio.focus=0;
+            target.post(()->target.requestRectangleOnScreen(new Rect(0,0,target.getWidth(),dp(220)),true));
+        }
         group=page;
         if(!voices.isEmpty() || data.contains("dream."+id)) action("删除这篇梦记",()->confirm("删除梦记？","将删除本篇全部原声、原文和创作稿。",()->{
             stopClip();
             for(File f:voices) if(!f.delete()){toast("部分原声未能删除，请重试");draw();return;}
             SharedPreferences.Editor edit=data.edit().remove("dream."+id).remove(moodKey);
-            for(int kind=0;kind<styles.length;kind++) edit.remove("story"+kind+"."+id);
+            for(String prefix:new String[]{"title.","tags.","lucid.","star.","insight.","reflect."}) edit.remove(prefix+id);
+            for(int kind=0;kind<styles.length;kind++) edit.remove("story"+kind+"."+id).remove("video"+kind+"."+id);
             edit.apply();switchDream(0);
         }));
     }
     private void story(LinearLayout content,long id){
         group=content;content.removeAllViews();
         String key="story"+style+"."+id;
-        hint("本机模板起稿 · 三种风格分开保存，原文可随时修改。");
+        hint("AI 从本篇原文即时创作 · 三种风格独立保存");
+        int kind=style;
+        primary("AI 创作 · "+styles[kind],()->studio.generate(id,kind));
+        if(!data.contains(key))action("自己写一稿",()->{data.edit().putString(key,"").apply();story(content,id);});
         if(data.contains(key)){
             EditText draft=editor(key,"继续创作","");
             draft.setMinLines(4);
@@ -770,23 +805,8 @@ public final class Home extends Activity {
                 getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("梦记",draft.getText().toString()));
                 toast("已复制");
             });
+            studio.movie(id,kind);
         }
-        action(data.contains(key)?"从原文重新起稿":"生成"+styles[style]+"草稿",()->{
-            String text=note.getText().toString().trim();
-            if(text.isEmpty()){toast("请先写下几个梦境关键词");note.requestFocus();return;}
-            Runnable create=()->{
-                String[] parts=text.split("[\\n。！？]+");
-                StringBuilder script=new StringBuilder();
-                for(String part:parts) if(!part.trim().isEmpty())
-                    script.append("镜头 ").append(script.length()==0?"一 · 远景":"切换 · 近景").append("\n").append(part.trim()).append("\n\n");
-                String[] drafts={"梦里的时间走得很慢。\n"+text+"\n我想回头确认那一幕，眼前的光却变了。",
-                    "醒来时，我还记得这样的画面。\n"+text+"\n窗外的声音慢慢近了，梦里的一切却还没有走远。",
-                    script+"尾镜 · 画面渐亮，传来清晨的环境声。"};
-                data.edit().putString(key,drafts[style]).apply();
-                story(content,id);
-            };
-            if(data.contains(key)) confirm("替换这一稿？","当前风格的编辑内容将被替换。",create);else create.run();
-        });
     }
     private void cancelSpeech(){
         if(speech==null) return;
@@ -867,6 +887,6 @@ public final class Home extends Activity {
         try(Scanner input=new Scanner(getAssets().open("LICENSE.txt"),"UTF-8")){
             license=input.useDelimiter("\\A").next();
         }catch(Exception ignored){}
-        new AlertDialog.Builder(this).setTitle("个人测试版").setMessage("本机录音和分析，无联网权限。卸载会删除本机记录。\n\n声音分类使用 Google YAMNet 和 TensorFlow Lite。每个短窗约 0.975 秒，命中次数并非鼾声次数。尚未做临床验证，不能据此推断疾病。\n\nGoogle / TensorFlow Authors · Apache 2.0\n"+license).setPositiveButton("关闭",null).show();
+        new AlertDialog.Builder(this).setTitle("个人测试版").setMessage("录音和呼吸分析留在本机。使用 AI 时，确认的文字及相关标签会交给所选服务商，视频任务由 Runway 处理。卸载会删除本机记录。\n\n声音分类使用 Google YAMNet 和 TensorFlow Lite。每个短窗约 0.975 秒，命中次数并非鼾声次数。尚未做临床验证，不能据此推断疾病。\n\nGoogle / TensorFlow Authors · Apache 2.0\n"+license).setPositiveButton("关闭",null).show();
     }
 }

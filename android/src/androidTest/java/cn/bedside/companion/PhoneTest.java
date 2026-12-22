@@ -9,7 +9,7 @@ public class PhoneTest extends InstrumentationTestCase {
     public void testModelAndPhone() throws Throwable {
         Context target=getInstrumentation().getTargetContext();
         String[] files=target.getAssets().list("nap");
-        assertEquals(38,files.length);
+        assertEquals(90,files.length);
         for(String name:files) try(android.content.res.AssetFileDescriptor fd=target.getAssets().openFd("nap/"+name)){
             assertTrue(name,fd.getLength()>10000);
         }
@@ -67,6 +67,23 @@ public class PhoneTest extends InstrumentationTestCase {
         runTestOnUiThread(home::stopDream);
         assertEquals(2,target.getFilesDir().list((dir,name)->name.endsWith(".m4a")).length);
         assertEquals("有一条通向月亮的小路",home.data.getString("dream."+home.dream,""));
+        String wrapped=DreamAPI.encrypt("unit","local-test-only");
+        assertEquals("local-test-only",DreamAPI.decrypt("unit",wrapped));
+        DreamAPI.setPassword(home.data,"trial","local-only-test-123");
+        assertTrue(DreamAPI.verify(home.data,"local-only-test-123"));
+        assertFalse(DreamAPI.verify(home.data,"different"));
+        runTestOnUiThread(()->{
+            assertTrue(home.studio.protectedMode());
+            home.draw();
+            home.tab=4;home.draw();
+            home.studio.unlocked=true;
+            home.draw();
+            home.tab=3;
+            home.data.edit().putString("tags."+home.dream,"山、海").putBoolean("lucid."+home.dream,true)
+              .putString("story0."+home.dream,"一篇创作").apply();
+            home.draw();
+            assertTrue(home.studio.stats().contains("清醒梦 1"));
+        });
         runTestOnUiThread(home::finish);
     }
 }
