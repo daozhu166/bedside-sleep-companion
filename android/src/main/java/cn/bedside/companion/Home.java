@@ -162,10 +162,11 @@ public final class Home extends Activity {
     final Runnable pulse=new Runnable(){
         public void run(){
             refreshNapButton();
-            if(!lastState.equals(state()) && recorder==null && !analyzing) draw();
+            if(stage!=null && Rest.running!=null) stage.setText(Rest.running.phase());
+            if(!lastState.equals(state()) && audition==null && recorder==null && !analyzing) draw();
             if(live!=null && recorder!=null) live.setText("录制中  ·  "+((SystemClock.elapsedRealtime()-started)/1000)+" 秒");
             if(live!=null && Rest.running!=null && Rest.running.nap) {
-                long left=Math.max(0,(Rest.running.end-SystemClock.elapsedRealtime())/1000);
+                long left=Math.max(0,(Rest.running.end-SystemClock.elapsedRealtime()+999)/1000);
                 live.setText(String.format(Locale.CHINA,"还剩 %02d:%02d",left/60,left%60));
             }
             ui.postDelayed(this,600);
@@ -176,6 +177,7 @@ public final class Home extends Activity {
     @Override protected void onStop(){
         if(recorder!=null) stopDream();
         cancelSpeech();
+        stopAudition();
         stopClip();
         super.onStop();
     }
@@ -184,6 +186,7 @@ public final class Home extends Activity {
         lastState=state();
         live=null;
         napStart=null;
+        stage=null;
         LinearLayout root=box(true);
         root.setBackgroundColor(BG);
         root.setFitsSystemWindows(true);
@@ -196,7 +199,7 @@ public final class Home extends Activity {
         label("☾   床头睡眠伴侣     /     仅存本机",13,MINT);
         label(new String[]{"今晚的呼吸","陪我再睡一会儿","小憩","梦记"}[tab],27,INK);
         if(Rest.running!=null) activeRest(Rest.running);
-        if(listening) primary("停止回放",this::stopClip);
+        if(listening && audition==null) primary("停止回放",this::stopClip);
         if(Night.running!=null){
             card(data.getString("status","准备录音"));
             hint("锁屏后请保留通知。系统省电可能延迟采集。");
@@ -382,9 +385,88 @@ public final class Home extends Activity {
     }
     private long wakeAt;
     private static final int[] MINUTES={10,15,20,30};
-    private static final String[] BEDS={"轻柔声景","放松短课","轻音乐","安静计时"};
-    private static final String[] FILES={"soundscape.wav","nap-course.wav","sleep-music.wav","quiet"};
-
+    private static final String[] MUSIC={"湖边来信","午后微光","玻璃雨滴","窗台月影","庭院深处","白色琴房","松间小径","纸船慢行","木屋灯火","山谷回音","旧时庭院","弦上星光","夜航云海","远山薄雾","极光漫步","星河浮岛","蓝色时刻","月面漂流","浅湾潮汐","微雨落叶","竹林听风","溪流过石","雪夜炉边","雨后海岸","无音乐"};
+    private static final String[] ALARMS={"晨光琴键","晴日木铃","远岸竖琴","春晓风铃"};
+    private static final String[] GUIDES={"松开身体","放下工作","自在呼吸","湖边漫游","无人声"};
+    private static final String[] VOICES={"柔和女声","低沉男声"};
+    private static final String[] GENRES={"轻柔琴键","温暖木弦","云海长音","自然声景"};
+    private int musicIndex(){
+        int old=data.getInt("napChoice",-1);
+        return data.getInt("napTrack",old==3?24:old==0?18:0);
+    }
+    private int guideIndex(){
+        int old=data.getInt("napChoice",-1);
+        return data.getInt("napGuide",old<0 || old==1 ? 0:4);
+    }
+    private String trackPath(int n){return String.format(Locale.US,"nap/music-%02d.mp3",n+1);}
+    private String voiceCode(){return data.getInt("napSpeaker",0)==0?"f":"m";}
+    private int musicLevel(){return data.getInt("napMusicLevel",25+20*data.getInt("napVolume",0));}
+    private int speechLevel(){return data.getInt("napSpeechLevel",46);}
+    private String mixName(){return MUSIC[musicIndex()]+"  ·  "+GUIDES[guideIndex()];}
+    private void slider(String key,String text,int value,Rest session){
+        TextView level=label(text+"   "+value+"%",14,DIM);
+        SeekBar bar=add(group,new SeekBar(this),0);
+        bar.setContentDescription(text);
+        bar.setMinimumHeight(dp(42));
+        bar.setProgress(value);
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(SeekBar v,int n,boolean user){
+                if(!user) return;
+                level.setText(text+"   "+n+"%");
+                data.edit().putInt(key,n).apply();
+                if(session!=null && session==Rest.running) session.mix(musicLevel(),speechLevel());
+            }
+            public void onStartTrackingTouch(SeekBar v){}
+            public void onStopTrackingTouch(SeekBar v){}
+        });
+    }
+    private void mixControls(Rest session){
+        if(musicIndex()!=24) slider("napMusicLevel","音乐",musicLevel(),session);
+        if(guideIndex()!=4) slider("napSpeechLevel","人声",speechLevel(),session);
+    }
+    private MediaPlayer audition;
+    private final Runnable stopSample=this::stopAudition;
+    private void stopAudition(){
+        ui.removeCallbacks(stopSample);
+        if(audition!=null){audition.release();audition=null;listening=false;}
+    }
+    private void audition(String file,float volume){
+        if(Night.recording || Night.dreaming || Rest.running!=null){toast("请先结束当前声音任务");return;}
+        stopClip();
+        stopAudition();
+        if(file==null) return;
+        try(android.content.res.AssetFileDescriptor fd=getAssets().openFd(file)){
+            audition=new MediaPlayer();
+            audition.setDataSource(fd);
+            audition.setVolume(volume,volume);
+            audition.prepare();
+            audition.start();
+            listening=true;
+            ui.postDelayed(stopSample,12000);
+        }catch(Exception e){stopAudition();toast("试听未能开始");}
+    }
+    private void picker(String key,String title,String[] labels,int current){
+        int[] chosen={current};
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(title)
+            .setSingleChoiceItems(labels,current,(d,i)->{
+                chosen[0]=i;
+                if(key.equals("napTrack")) audition(i==24 ? null:trackPath(i),musicLevel()/100f);
+                if(key.equals("napGuide")) audition(i==4 ? null:"nap/guide-"+voiceCode()+i+".mp3",speechLevel()/100f);
+                if(key.equals("napSpeaker")) audition("nap/guide-"+(i==0?"f":"m")+Math.min(guideIndex(),3)+".mp3",speechLevel()/100f);
+                if(key.equals("napWake")) audition("nap/wake-"+(i+1)+".mp3",.55f);
+            }).setPositiveButton("使用",(d,w)->{
+                data.edit().putInt(key,chosen[0]).apply();
+                stopAudition();draw();
+            }).setNegativeButton("取消",null).create();
+        dialog.setOnDismissListener(d->stopAudition());
+        dialog.show();
+    }
+    private void chooseMusic(){
+        String[] titles=MUSIC.clone();
+        for(int i=0;i<24;i++) titles[i]=GENRES[i/6]+"  ·  "+MUSIC[i];
+        picker("napTrack","24 首音乐 · 点选试听",titles,musicIndex());
+    }
+    private TextView stage;
     private void activeRest(Rest session){
         if(!session.nap){
             card(session.title);
@@ -396,9 +478,13 @@ public final class Home extends Activity {
         if(!session.ringing){
             live=label("",38,MINT);
             live.setGravity(Gravity.CENTER);
+            stage=label(session.phase(),17,GOLD);
             hint(session.muted ? "已静音，计时继续" : session.title);
-            if(!session.muted && !session.title.equals("安静计时"))
+            if(session.sample) action("跳到唤醒",session::skipToWake);
+            if(!session.muted){
+                mixControls(session);
                 action("关闭背景声，保留提醒",()->{ session.mute(); draw(); });
+            }
         }
         primary(session.ringing?"我醒了，停止提醒":"结束小憩",()->stopService(new Intent(this,Rest.class)));
         if(!session.fixed && !session.demo && session.end-SystemClock.elapsedRealtime()<=10500000L)
@@ -433,22 +519,36 @@ public final class Home extends Activity {
                 draw();
             },now.get(Calendar.HOUR_OF_DAY),now.get(Calendar.MINUTE),true).show();
         });
-        int sound=data.getInt("napChoice",0);
         boolean vibrate=data.getBoolean("buzzOnly",false);
-        String preference=vibrate?"仅振动":"铃声和振动";
         napStart=button(group,"",true,()->beginNap(false));
         refreshNapButton();
-        hint(BEDS[sound]+"    ·    "+preference);
-        action("10 秒试用提醒",()->beginNap(true));
-        card("声音与提醒");
-        for(int i=0;i<BEDS.length;i+=2){
-            LinearLayout row=add(group,box(false),0);
-            for(int j=i;j<i+2;j++){
-                int index=j;
-                button(row,BEDS[j],sound==j,()->{data.edit().putInt("napChoice",index).apply();draw();});
+        hint(mixName()+"    ·    "+(vibrate?"仅振动":ALARMS[data.getInt("napWake",0)]));
+        action("60 秒体验 · 放松到唤醒",()->startNap(true,false));
+        card("选择声音");
+        action("音乐  ·  "+MUSIC[musicIndex()]+"    /    24 首",this::chooseMusic);
+        if(musicIndex()!=24){
+            CheckBox rotate=add(group,new CheckBox(this),4);
+            rotate.setText("每次小憩后换一首同风格音乐");
+            rotate.setChecked(data.getBoolean("napRotate",false));
+            rotate.setOnCheckedChangeListener((v,on)->data.edit().putBoolean("napRotate",on).apply());
+        }
+        action("引导  ·  "+GUIDES[guideIndex()],()->picker("napGuide","放松引导 · 点选试听",GUIDES,guideIndex()));
+        if(guideIndex()!=4){
+            int speaker=data.getInt("napSpeaker",0);
+            action(VOICES[speaker],()->picker("napSpeaker","选择音色",VOICES,speaker));
+        }
+        mixControls(null);
+        card("怎样醒来");
+        if(!vibrate){
+            int alarm=data.getInt("napWake",0);
+            action("渐强旋律  ·  "+ALARMS[alarm],()->picker("napWake","唤醒旋律 · 点选试听",ALARMS,alarm));
+            if(guideIndex()!=4){
+                CheckBox cue=add(group,new CheckBox(this),4);
+                cue.setText("旋律响起后，轻声提醒一次");
+                cue.setChecked(data.getBoolean("napRise",true));
+                cue.setOnCheckedChangeListener((v,on)->data.edit().putBoolean("napRise",on).apply());
             }
         }
-        if(sound!=3) select("napVolume","背景音量 · 25%","背景音量 · 45%","背景音量 · 65%");
         CheckBox buzz=add(group,new CheckBox(this),8);
         buzz.setText("到点只振动");
         buzz.setChecked(vibrate);
@@ -459,7 +559,8 @@ public final class Home extends Activity {
             data.edit().putBoolean("buzzOnly",on).apply();
             draw();
         });
-        hint("铃声使用系统闹钟音量，可能外放。重要行程请另设系统闹钟。");
+        action("10 秒试用提醒",()->beginNap(true));
+        hint("唤醒使用闹钟音量，可能外放。请先调低音量，重要行程另设系统闹钟。");
     }
     private Button napStart;
     private void refreshNapButton(){
@@ -468,15 +569,22 @@ public final class Home extends Activity {
         String time=Companion.clock(wakeAt>0?wakeAt:System.currentTimeMillis()+minutes*60000L);
         napStart.setText(wakeAt>0 && wakeAt<=System.currentTimeMillis()?"时刻已过，请重新选择":"开始小憩   ·   "+time+" 叫醒");
     }
-    void beginNap(boolean demo){
+    void beginNap(boolean demo){ startNap(false,demo); }
+    void startNap(boolean sample,boolean demo){
         if(Rest.running!=null || Night.recording || recorder!=null){toast("请等当前声音任务完成");return;}
-        if(!demo && wakeAt>0 && wakeAt<=System.currentTimeMillis()){toast("请重新选择叫醒时间");return;}
-        int sound=data.getInt("napChoice",0);
-        Intent intent=new Intent(this,Rest.class).putExtra("nap",true).putExtra("demo",demo)
-            .putExtra("vibrateOnly",data.getBoolean("buzzOnly",false))
-            .putExtra("minutes",MINUTES[napIndex()]).putExtra("file",FILES[sound]).putExtra("title",BEDS[sound])
-            .putExtra("volume",.25f+.20f*data.getInt("napVolume",0));
-        if(!demo && wakeAt>0) intent.putExtra("deadline",wakeAt);
+        if(!sample && !demo && wakeAt>0 && wakeAt<=System.currentTimeMillis()){toast("请重新选择叫醒时间");return;}
+        int music=musicIndex(), guide=guideIndex();
+        String speaker=voiceCode();
+        Intent intent=new Intent(this,Rest.class).putExtra("nap",true).putExtra("demo",demo||sample).putExtra("sample",sample)
+            .putExtra("vibrateOnly",data.getBoolean("buzzOnly",false)).putExtra("title",mixName())
+            .putExtra("minutes",MINUTES[napIndex()]).putExtra("file",music==24?"quiet":trackPath(music))
+            .putExtra("volume",musicLevel()/100f).putExtra("narration",speechLevel()/100f)
+            .putExtra("alarm","nap/wake-"+(data.getInt("napWake",0)+1)+".mp3");
+        if(guide!=4){
+            if(!demo) intent.putExtra("guide","nap/guide-"+speaker+guide+".mp3");
+            if(data.getBoolean("napRise",true)) intent.putExtra("wakeVoice","nap/rise-"+speaker+".mp3");
+        }
+        if(!demo && !sample && wakeAt>0) intent.putExtra("deadline",wakeAt);
         launch(intent);
     }
     private void launch(Intent intent){

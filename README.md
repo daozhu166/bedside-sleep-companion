@@ -1,5 +1,7 @@
 # 床头睡眠伴侣
 
+[V0.13 小憩曲库、引导和 Pzizz 对照](./V0.13_小憩音乐与引导对标.md) · [安卓试用](https://github.com/daozhu166/bedside-sleep-companion/releases/tag/v0.13.0)
+
 [V0.12 小憩和梦记对标及试用](./V0.12_小憩与梦记对标和试用.md) · [小憩演示](https://daozhu166.github.io/bedside-sleep-companion/#rest) · [梦记演示](https://daozhu166.github.io/bedside-sleep-companion/#dream)
 
 **Android 个人测试版** 支持手机分段录音、离线声音分类、原声回放、个人症状反馈、复睡、小憩和梦记。 [下载 APK](https://github.com/daozhu166/bedside-sleep-companion/releases/latest/download/Bedside-Companion.apk) · [安装与试用说明](android/INSTALL.md)

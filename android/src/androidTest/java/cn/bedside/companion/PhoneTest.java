@@ -8,6 +8,11 @@ import java.io.File;
 public class PhoneTest extends InstrumentationTestCase {
     public void testModelAndPhone() throws Throwable {
         Context target=getInstrumentation().getTargetContext();
+        String[] files=target.getAssets().list("nap");
+        assertEquals(38,files.length);
+        for(String name:files) try(android.content.res.AssetFileDescriptor fd=target.getAssets().openFd("nap/"+name)){
+            assertTrue(name,fd.getLength()>10000);
+        }
         File sample=new File(target.getCacheDir(),"silence.wav");
         Sound.save(sample,new short[32000]);
         assertTrue(Sound.analyze(target,sample).startsWith("声音过弱"));
@@ -35,6 +40,18 @@ public class PhoneTest extends InstrumentationTestCase {
         assertNotNull(Rest.running);
         runTestOnUiThread(()->Rest.running.mute());
         SystemClock.sleep(10500);
+        assertTrue(Rest.running.ringing);
+        runTestOnUiThread(()->home.stopService(new Intent(home,Rest.class)));
+        SystemClock.sleep(750);
+        runTestOnUiThread(()->home.startNap(true,false));
+        SystemClock.sleep(1200);
+        assertTrue(Rest.running.sample && Rest.running.hasVoice());
+        assertFalse(Rest.running.ringing);
+        runTestOnUiThread(()->{
+            Rest.running.mix(20,35);
+            Rest.running.skipToWake();
+        });
+        SystemClock.sleep(7000);
         assertTrue(Rest.running.ringing);
         runTestOnUiThread(()->home.stopService(new Intent(home,Rest.class)));
         SystemClock.sleep(750);

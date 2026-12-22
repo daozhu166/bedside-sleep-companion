@@ -21,7 +21,9 @@ const assets = {
   'audio/sleep-onset.wav': /audio\//,
   'audio/sleep-wake.wav': /audio\//,
   'audio/sleep-music.wav': /audio\//,
-  'audio/nap-alert.wav': /audio\//,
+  'audio/nap/music-24.mp3': /audio\//,
+  'audio/nap/guide-m3.mp3': /audio\//,
+  'audio/nap/wake-1.mp3': /audio\//,
 };
 
 async function fetchPage(path) {

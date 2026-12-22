@@ -108,7 +108,22 @@ h2 { font-size: 1.26rem; line-height: 1.4; }
 #dream-create { width:100%; }
 #dream-save { color:#a4dfce; }
 .dream-card h2 + p, .feeling-card h2 + p { margin-top:6px; }
-@media(max-width:920px) { #nap-content { display:grid; grid-template-columns:1fr 1fr; } }
+.nap-panel { min-width:0; }
+#nap-options { min-width:0; }
+.nap-row { display:grid; grid-template-columns: 6em minmax(0,1fr) auto; align-items:center; gap:8px; margin:10px 0; }
+.nap-row select { min-width:0; width:100%; }
+.nap-row label, #nap-mix label { color:var(--muted); font-size:.92rem; }
+.listen { background:#27364d; color:var(--accent); min-height:44px; border-radius:12px; padding:7px 13px; border:1px solid #435571; }
+.listen[aria-pressed=true] { color:#ffe1a2; }
+#nap-wake-options { padding:12px 0; border-block:1px solid var(--line); }
+#nap-wake-label { cursor:pointer; }
+#nap-mix label { display:flex; gap:10px; align-items:center; min-height:40px; }
+#nap-mix input { min-width:0; flex:1; accent-color:var(--accent); }
+#nap-mix output { width:3em; text-align:right; font-variant-numeric: tabular-nums; }
+#nap-mix { margin-top:12px; }
+#nap-voices button { min-height:40px; }
+#nap-device.ringing { background:radial-gradient(ellipse at bottom,#cf916255,#1c2546ba 68%),url('./images/night-lake.jpg') center/cover; }
+.nap-view.active .nap-hero { min-height:320px; }
 .night-heading { display: flex; justify-content: space-between; align-items: end; gap: 15px; }
 .night-heading .date { color: var(--accent); margin: 0 0 4px; font-size: .87rem; }
 .coverage-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }

@@ -17,7 +17,7 @@ android {
     useLibrary 'android.test.runner'
     useLibrary 'android.test.base'
     sourceSets.main.assets.srcDirs = ['src/main/assets', '../public/audio']
-    androidResources { noCompress += ['wav', 'tflite'] }
+    androidResources { noCompress += ['wav', 'mp3', 'tflite'] }
     buildTypes.release { minifyEnabled false }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

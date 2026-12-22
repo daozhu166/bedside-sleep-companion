@@ -74,7 +74,8 @@
             <p id="nap-summary"></p>
             <div class="nap-actions">
               <button type="button" id="moon-button" class="button primary">开始小憩</button>
-              <button type="button" id="nap-demo" class="button outline">10 秒试用提醒</button>
+              <button type="button" id="nap-sample" class="button outline">60 秒体验 · 放松到唤醒</button>
+              <button type="button" id="nap-skip" class="button outline" hidden>跳到唤醒</button>
               <button type="button" id="nap-mute" class="button outline" hidden>关闭背景声</button>
               <button type="button" id="nap-more" class="button outline" hidden>再休息 5 分钟</button>
               <button type="button" id="nap-end" class="button primary" hidden>结束小憩</button>
@@ -90,12 +91,22 @@
               </div>
               <label class="arrival">按时叫醒<input type="time" id="nap-at" aria-label="指定叫醒时刻"></label>
               <h2>休息时听什么</h2>
-              <div id="nap-content" class="segments">
-                <button value="soundscape">自然声景</button><button value="course">放松短课</button>
-                <button value="meditation">轻音乐</button><button value="quiet">安静计时</button>
-              </div>
-              <label class="choice"><input type="checkbox" id="buzz-only">到点只振动</label>
+              <div class="nap-row"><label for="nap-music">音乐 · 24 首</label><select id="nap-music"></select><button class="listen" data-listen="music">试听</button></div>
+              <label class="choice"><input type="checkbox" id="nap-rotate">每次小憩后换一首同风格音乐</label>
+              <div class="nap-row"><label for="nap-guide">引导</label><select id="nap-guide"></select><button class="listen" data-listen="guide">试听</button></div>
+              <div id="nap-voices" class="segments"><button value="f">柔和女声</button><button value="m">低沉男声</button></div>
+              <details id="nap-wake-options">
+                <summary id="nap-wake-label">怎样醒来</summary>
+                <div class="nap-row"><label for="nap-wake">渐强旋律</label><select id="nap-wake"></select><button class="listen" data-listen="wake">试听</button></div>
+                <label class="choice"><input type="checkbox" id="nap-rise">旋律响起后，轻声提醒一次</label>
+                <label class="choice"><input type="checkbox" id="buzz-only">到点只振动</label>
+                <button type="button" id="nap-demo" class="button outline">10 秒试用提醒</button>
+              </details>
             </fieldset>
+            <div id="nap-mix">
+              <label>音乐<input type="range" id="nap-bed" aria-label="音乐音量"><output for="nap-bed"></output></label>
+              <label>人声<input type="range" id="nap-speech" aria-label="人声音量"><output for="nap-speech"></output></label>
+            </div>
             <p class="subtle small">网页试用时请保持页面亮屏。重要行程请另设系统闹钟。</p>
           </section>
         </div>
@@ -201,7 +212,7 @@
     </main>
     <div class="footer">
       <a class="button outline" href="https://github.com/daozhu166/bedside-sleep-companion/releases/latest/download/Bedside-Companion.apk">下载安卓测试版 · 手机真实录音</a>
-      <footer id="preview-footer" class="footer">床头睡眠伴侣 · V0.12 互动预览</footer>
+      <footer id="preview-footer" class="footer">床头睡眠伴侣 · V0.13 互动预览</footer>
     </div>
   </div>
 

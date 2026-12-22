@@ -1,3 +1,4 @@
+import {readdirSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
@@ -9,6 +10,9 @@ import {planSleep} from './public/sleep-support.mjs';
 import {measurePcm16} from './device-audio.mjs';
 
 const routes = {
+  ...Object.fromEntries(readdirSync(new URL('./public/audio/nap/', import.meta.url))
+    .filter(name => /^(music-\d{2}|guide-[fm][0-3]|wake-[1-4]|rise-[fm])\.mp3$/.test(name))
+    .map(name => ['/audio/nap/' + name, ['audio/nap/' + name, 'audio/mpeg']])),
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
   '/app.mjs': ['app.mjs', 'text/javascript; charset=utf-8'],
