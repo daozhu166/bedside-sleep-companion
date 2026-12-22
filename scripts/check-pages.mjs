@@ -41,7 +41,7 @@ async function checkSite() {
   const html = await homepage.text();
   assert.match(html, /data-preview="online"/);
   assert.match(html, /src="\.\/app\.js"/);
-  for (const title of ['夜醒复睡', '小息', '梦记', '呼吸记录']) {
+  for (const title of ['夜醒复睡', '小憩', '梦记', '呼吸记录']) {
     assert.ok(html.includes(title), '未找到演示入口 ' + title);
   }
   const systemsPage = await fetchPage('systems.html');

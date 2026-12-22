@@ -17,7 +17,7 @@ test('原型通过 HTTP 提供四个入口和音频资源', async t => {
   const page = await fetch(origin);
   assert.equal(page.status, 200);
   const html = await page.text();
-  for (const label of ['夜醒复睡', '小息', '梦记', '呼吸记录']) {
+  for (const label of ['夜醒复睡', '小憩', '梦记', '呼吸记录']) {
     assert.ok(html.includes(label));
   }
 

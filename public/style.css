@@ -72,24 +72,43 @@ h2 { font-size: 1.26rem; line-height: 1.4; }
 .travel-grid { grid-template-columns: minmax(0,1.05fr) minmax(0,.95fr); }
 .content-grid { grid-template-columns: minmax(0,1.12fr) minmax(0,.88fr); }
 .record-grid { grid-template-columns: minmax(0,1.6fr) minmax(0,1fr); margin-top: 15px; }
-.travel-figure { overflow: hidden; padding: 0; }
-.travel-figure img { object-fit: cover; object-position: center 46%; width: 100%; aspect-ratio: 1.62; display: block; }
-.travel-figure figcaption { font-size: .85rem; padding: 10px 14px; color: var(--muted); }
-.rest-actions,.dream-card .actions { margin-top: 12px; }
-.rest-card [role=status]:not(:empty),.dream-card [role=status]:not(:empty),.feeling-card [role=status]:not(:empty) { margin-top: 9px; }
-.nap-layout { margin-top: 8px; display: flex; justify-content: space-between; gap: 12px; align-items: center; }
-.nap-controls { flex: 1; max-width: 16rem; }
-.nap-device { display: grid; justify-items: center; min-width: 109px; gap: 4px; }
-.moon-button { display: grid; place-items: center; width: 74px; height: 74px; border-radius: 100%; background: #343052; border: 1px solid #8a7ca7; color: #f3ddab; }
-.moon-button:hover { background: #433972; }
-.moon-glyph { width: 27px; height: 27px; margin-left: 4px; border-radius: 100%; box-shadow: -8px 5px currentColor; transform: rotate(-12deg); }
-.nap-clock { color: var(--accent); font-size: 1.3rem; font-weight: 650; font-variant-numeric: tabular-nums; }
-.nap-device.ringing .moon-button { outline: 3px solid #e8cb8b; outline-offset: 4px; animation: nap-ring .25s ease-in-out 5 alternate; }
-@keyframes nap-ring { from { transform: translateX(-3px); } to { transform: translateX(3px); } }
-@media (prefers-reduced-motion: reduce) { .nap-device.ringing .moon-button { animation: none; } }
-.voice-entry { margin-top: 10px; border: 1px solid var(--line); border-radius: 11px; padding: 9px; display: grid; gap: 8px; justify-items: start; }
-.voice-entry audio { width: 100%; height: 40px; }
-.dream-card h2 + p, .feeling-card h2 + p { margin-top: 6px; }
+.nap-view { align-items: stretch; }
+.nap-hero {
+  display:flex; flex-direction:column; justify-content:center; align-items:center;
+  text-align:center; padding:30px 16px 18px; border:1px solid #40516c; border-radius:24px;
+  background:linear-gradient(#0e18346b,#0b172eb0 52%,#111e36e8),url('./images/night-lake.jpg') center/cover;
+}
+.nap-hero.ringing { border-color:#efcb94; box-shadow:inset 0 0 60px #edb86936; }
+#nap-caption { color:#e2e6ff; letter-spacing:.12em; }
+#nap-clock { font-size:clamp(3.5rem,8vw,6rem); line-height:1.22; font-weight:450; font-variant-numeric:tabular-nums; }
+#nap-summary { font-size:.95rem; }
+#nap-status { margin-top:8px; min-height:1.6em; }
+.nap-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:22px; }
+.nap-actions .button { border-radius:40px; padding:11px 21px; }
+#nap-options { padding:0; margin:0; border:0; }
+#nap-options legend { padding:0; font-size:1.25rem; }
+.arrival { display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); padding:0 0 16px; margin-bottom:16px; }
+.segments { display:flex; gap:7px; margin:14px 0; }
+.segments button { flex:1; padding:9px 3px; min-height:45px; border-radius:12px; font-size:.94rem; border:1px solid #3d4a64; background:#111a2d; color:var(--muted); }
+.segments button[aria-pressed=true],#dream-list button[aria-pressed=true] { color:#efe7ff; background:#393455; border-color:#9a87c8; }
+.nap-panel .choice { margin:6px 0; }
+.diary-side { display:grid; min-width:0; gap:15px; }
+.capture { display:flex; width:100%; align-items:center; justify-content:center; gap:13px; margin:17px 0 10px; padding:18px 8px; font-size:1.15rem; color:white; font-weight:600; border:1px solid #695f89; border-radius:18px; background:linear-gradient(115deg,#3c3359,#263851); }
+.capture::before { content:""; width:14px; height:14px; border:5px solid #523f58; background:#ffb7af; border-radius:50%; }
+.capture.recording::before { border-radius:7px; background:#ff8e87; }
+.voice-entry { display:grid; gap:8px; grid-template-columns:1fr auto; align-items:center; margin-top:12px; border-bottom:1px solid var(--line); padding-bottom:10px; color:var(--muted); font-size:.88rem; }
+.voice-entry audio { width:100%; height:38px; grid-row:2; grid-column:1/-1; }
+.voice-entry button { font-size:.85rem; min-height:36px; padding:4px 10px; }
+.diary-tools button { min-height:44px; border:0; background:none; color:var(--accent); padding:0; }
+#dream-delete { color:var(--muted); }
+#dream-search { width:100%; background:var(--page); border:1px solid #45526c; border-radius:12px; padding:11px; color:var(--ink); margin:14px 0; }
+#dream-list { max-height:325px; overflow:auto; display:grid; gap:8px; }
+#dream-list button { text-align:left; overflow-wrap:anywhere; }
+#dream-list small { display:block; font-weight:400; color:var(--muted); }
+#dream-create { width:100%; }
+#dream-save { color:#a4dfce; }
+.dream-card h2 + p, .feeling-card h2 + p { margin-top:6px; }
+@media(max-width:920px) { #nap-content { display:grid; grid-template-columns:1fr 1fr; } }
 .night-heading { display: flex; justify-content: space-between; align-items: end; gap: 15px; }
 .night-heading .date { color: var(--accent); margin: 0 0 4px; font-size: .87rem; }
 .coverage-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
@@ -157,7 +176,8 @@ dialog p, .dream-card p { margin: 8px 0; }
   .tile-icon { position: absolute; left: 10px; top: 12px; }
   .tile-play { top: 13px; right: 12px; }
   .card { padding: 14px; }
-  .travel-figure { padding: 0; }
+  .nap-hero { padding:21px 9px 4px; }
+  .nap-actions .button { padding:9px 13px; }
   .record { gap: 6px; font-size: .89rem; }
   .record .button { padding-inline: 7px; }
   .coverage-grid { gap: 6px; }

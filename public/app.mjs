@@ -75,7 +75,15 @@ function demoNight(offsets, start) {
 
 let plan = load('plan', {clock: '23:00', offsets: recommended});
 let night = load('night', {start: startAt('23:00'), records: demoNight(recommended, startAt('23:00'))});
-let dream = load('dream', {original: '', draft: ''});
+const oldDream = load('dream', {original:'',draft:''});
+function blankDream(id=crypto.randomUUID()) {
+  return {id, date:Date.now(), original:'', drafts:{}, voiceCount:0, mood:''};
+}
+const journal = load('journal', [Object.assign(blankDream('current'), {
+  original:oldDream.original, drafts:{novel:oldDream.draft}
+})]);
+let dream = journal.find(item=>item.id===load('active-dream','')) ?? journal[0] ?? blankDream();
+let style='novel';
 let modelAvailable = false;
 let reportVersion = 0;
 let dreamVersion = 0;
@@ -95,6 +103,11 @@ const rest = initRest({beforeAudio() {
 const dreamVoice = initDreamVoice(() => {
   clearPlayback();
   rest.interruptPlayback();
+}, count=>{
+  if(dream.voiceCount!==count){
+    dream.voiceCount=count;
+    saveDream();
+  }
 });
 
 function clearPlayback() {
@@ -440,14 +453,57 @@ function stepSimulation() {
   else describeSimulation();
 }
 
+function listDreams() {
+  const query=el('dream-search').value.trim().toLowerCase();
+  const list=el('dream-list');
+  list.replaceChildren();
+  for (const item of journal) {
+    const date=dateFormat.format(item.date)+' '+timeFormat.format(item.date);
+    const meta=[date,item.mood,item.voiceCount?item.voiceCount+' 段录音':''].filter(Boolean).join(' · ');
+    if (!(meta+item.original).toLowerCase().includes(query)) continue;
+    const row=button(item.original.trim().slice(0,26)||'语音梦记',()=>openDream(item));
+    row.append(node('small',meta));
+    row.setAttribute('aria-pressed',item===dream);
+    list.append(row);
+  }
+  if (!list.children.length) list.append(node('p',query?'没有匹配的梦境':'记下第一段，梦记会出现在这里。','subtle small'));
+}
+
 function saveDream() {
-  el('dream-save').textContent = save('dream', dream) ? '已保存在这台设备的浏览器中。' : '浏览器无法保存，请复制以保留。';
+  const index=journal.indexOf(dream);
+  const hasContent=dream.original.trim()||dream.voiceCount||Object.values(dream.drafts).some(Boolean);
+  if(hasContent && index<0) journal.unshift(dream);
+  if(!hasContent && index>=0) journal.splice(index,1);
+  if(save('journal',journal)){
+    save('active-dream',dream.id);
+    localStorage.removeItem(storePrefix+'dream');
+    el('dream-save').textContent='已自动保存到本机';
+  }else el('dream-save').textContent='浏览器无法保存，请先复制文字。';
+  listDreams();
 }
 
 function renderDream() {
-  el('dream-text').value = dream.original;
-  el('draft-text').value = dream.draft;
-  el('draft-block').hidden = !dream.draft;
+  el('dream-text').value=dream.original;
+  el('dream-date').textContent=dateFormat.format(dream.date)+' '+timeFormat.format(dream.date);
+  el('draft-text').value=dream.drafts[style]??'';
+  el('draft-block').hidden=!Object.hasOwn(dream.drafts,style) || !dream.drafts[style];
+  for (const item of el('dream-style').children) item.setAttribute('aria-pressed',item.value===style);
+  for (const item of el('moods').children) item.setAttribute('aria-pressed',item.textContent===dream.mood);
+  listDreams();
+}
+
+function openDream(item) {
+  if(!dreamVoice.canSwitch()) return;
+  dreamVersion++;
+  dream=item;
+  style='novel';
+  save('active-dream',dream.id);
+  el('dream-consent').checked=false;
+  el('dream-message').textContent=el('dream-save').textContent='';
+  el('dream-create').disabled=false;
+  renderDream();
+  dreamVoice.open(dream.id);
+  el('dream-title').scrollIntoView({block:'start'});
 }
 
 async function generateDream() {
@@ -456,8 +512,9 @@ async function generateDream() {
     el('dream-text').focus();
     return;
   }
+  if (dream.drafts[style] && !confirm('替换当前风格的草稿？原文和其他风格会保留。')) return;
   if (onlineDemo) {
-    dream.draft = draftFromTemplate(dream.original, el('dream-style').value);
+    dream.drafts[style] = draftFromTemplate(dream.original,style);
     renderDream();
     saveDream();
     el('dream-message').textContent = '模板草稿已生成，可继续编辑。';
@@ -472,10 +529,10 @@ async function generateDream() {
   el('dream-create').disabled = true;
   el('dream-message').textContent = '正在生成草稿…';
   try {
-    const result = await post('dream', {dream: current, style: el('dream-style').value, allowModel: true});
+    const result = await post('dream', {dream: current, style, allowModel: true});
     if (token !== dreamVersion) return;
     if (result.kind === 'ai') {
-      dream.draft = result.draft;
+      dream.drafts[style] = result.draft;
       renderDream();
       saveDream();
       el('dream-message').textContent = '草稿已生成。可以编辑，也可以回看原稿。';
@@ -491,7 +548,8 @@ async function generateDream() {
 
 function changeDreamDraft(key, value) {
   dreamVersion++;
-  dream[key] = value;
+  if(key==='draft') dream.drafts[style]=value;
+  else dream[key]=value;
   saveDream();
   el('dream-create').disabled = false;
   el('dream-message').textContent = '';
@@ -558,20 +616,57 @@ on('sim-step', 'click', stepSimulation);
 on('sim-pause', 'click', togglePause);
 on('sim-end', 'click', finishSimulation);
 on('dream-create', 'click', generateDream);
+on('dream-search','input',listDreams);
+on('dream-new','click',()=>openDream(blankDream()));
+on('dream-delete','click',async()=>{
+  if (!dreamVoice.canSwitch() || !confirm('删除这篇梦的全部原声、文字及各版草稿？')) return;
+  try {
+    await dreamVoice.erase();
+    const index=journal.indexOf(dream);
+    if(index>=0) journal.splice(index,1);
+    if(!save('journal',journal)) throw Error();
+    localStorage.removeItem(storePrefix+'dream');
+    openDream(journal[0]??blankDream());
+  } catch { el('dream-save').textContent='删除未完成，请重试。'; }
+});
+for(const item of el('dream-style').children) item.onclick=()=>{
+  dreamVersion++;
+  style=item.value;
+  el('dream-message').textContent='';
+  el('dream-create').disabled=false;
+  renderDream();
+};
+for(const item of el('moods').children) item.onclick=()=>{
+  dream.mood=dream.mood===item.textContent?'':item.textContent;
+  saveDream();
+  renderDream();
+};
+on('copy-story','click',async()=>{
+  try{
+    await navigator.clipboard.writeText(el('draft-text').value);
+    el('dream-message').textContent='已复制这一稿。';
+  }catch{
+    el('draft-text').select();
+    el('dream-message').textContent='已选中文字，请手动复制。';
+  }
+});
 on('dream-text', 'input', () => changeDreamDraft('original', el('dream-text').value));
 on('draft-text', 'input', () => changeDreamDraft('draft', el('draft-text').value));
 on('import-dream', 'click', () => {
   const sample = '一座空车站，雨落在铁轨上。远处车灯亮了。我想上车，却发现站台变成了海边。';
-  changeDreamDraft('original', dream.original ? dream.original + '\n\n' + sample : sample);
+  if(!dreamVoice.canSwitch()) return;
+  openDream(blankDream());
+  changeDreamDraft('original',sample);
   renderDream();
 });
 renderNight();
 renderDream();
+dreamVoice.open(dream.id);
 routeFromHash();
 el('systems-link').hidden = false;
 if (onlineDemo) {
   el('preview-footer').textContent = '床头睡眠伴侣 · V' + document.documentElement.dataset.version + ' 在线演示';
-  el('dream-creation-note').textContent = '使用本地模板整理，可以继续编辑。原稿保存在当前浏览器。';
+  el('dream-creation-note').textContent = '三种风格独立保存，随时切换、修改或复制。';
   el('dream-create').textContent = '用模板生成草稿';
   el('dream-model-option').hidden = true;
   el('report-model-option').hidden = true;

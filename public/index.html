@@ -19,7 +19,7 @@
     </header>
     <nav class="nav" aria-label="主导航">
       <button type="button" id="wake-tab" class="tab selected" aria-controls="wake" aria-current="page">夜醒复睡</button>
-      <button type="button" id="rest-tab" class="tab" aria-controls="rest">小息</button>
+      <button type="button" id="rest-tab" class="tab" aria-controls="rest">小憩</button>
       <button type="button" id="dream-tab" class="tab" aria-controls="dream">梦记</button>
       <button type="button" id="night-tab" class="tab" aria-controls="night">呼吸记录</button>
     </nav>
@@ -66,41 +66,38 @@
         </section>
       </section>
       <section id="rest" aria-labelledby="rest-title" hidden>
-        <div class="page-heading">
-          <h1 id="rest-title">小息</h1>
-          <p class="subtle">在家、候车或旅途中，给自己一小段安静时间。</p>
-        </div>
-        <div class="travel-grid">
-          <section class="card rest-card travel-card" aria-labelledby="nap-title">
-            <div class="section-title"><h2 id="nap-title">小息计时</h2></div>
-            <p class="subtle">戴好耳机和眼罩，摸到机身月牙键，按一下开始。</p>
-            <div class="nap-layout">
-              <div class="nap-controls">
-                <label class="field" for="nap-minutes">休息时长</label>
-                <select id="nap-minutes">
-                  <option value="10">10 分钟</option><option value="20" selected>20 分钟</option><option value="30">30 分钟</option>
-                </select>
-                <label class="field" for="nap-content">休息时播放</label>
-                <select id="nap-content">
-                  <option value="soundscape">轻柔声景</option><option value="course">放松短课</option><option value="quiet">安静计时</option>
-                </select>
-              </div>
-              <div class="nap-device" id="nap-device">
-                <button type="button" id="moon-button" class="moon-button" aria-label="月牙键，开始小憩"><span class="moon-glyph" aria-hidden="true"></span></button>
-                <span class="subtle small">月牙键</span>
-                <span id="nap-clock" class="nap-clock" role="timer" aria-label="剩余时间" hidden></span>
-              </div>
+        <div class="page-heading"><h1 id="rest-title">小憩</h1></div>
+        <div class="travel-grid nap-view">
+          <section class="nap-hero" id="nap-device">
+            <p id="nap-caption">预计叫醒时间</p>
+            <strong id="nap-clock" role="timer"></strong>
+            <p id="nap-summary"></p>
+            <div class="nap-actions">
+              <button type="button" id="moon-button" class="button primary">开始小憩</button>
+              <button type="button" id="nap-demo" class="button outline">10 秒试用提醒</button>
+              <button type="button" id="nap-mute" class="button outline" hidden>关闭背景声</button>
+              <button type="button" id="nap-more" class="button outline" hidden>再休息 5 分钟</button>
+              <button type="button" id="nap-end" class="button primary" hidden>结束小憩</button>
             </div>
-            <div class="actions rest-actions">
-              <button type="button" id="nap-demo" class="button outline">10 秒体验提醒</button>
-              <button type="button" id="nap-end" class="button outline" hidden>结束小憩</button>
-            </div>
-            <p id="nap-status" class="subtle small" role="status">浏览器演示主机振动，提醒音从当前音频设备播放。</p>
+            <p id="nap-status" class="small" role="status"></p>
           </section>
-          <figure class="card travel-figure">
-            <img src="./images/travel-kit.jpg" alt="床头睡眠伴侣出行套装概念，含主机、耳机和眼罩">
-            <figcaption>出行套装 · 概念图</figcaption>
-          </figure>
+          <section class="card nap-panel">
+            <fieldset id="nap-options">
+              <legend>休息多久</legend>
+              <div id="nap-minutes" class="segments">
+                <button value="10">10 分</button><button value="15">15 分</button>
+                <button value="20">20 分</button><button value="30">30 分</button>
+              </div>
+              <label class="arrival">按时叫醒<input type="time" id="nap-at" aria-label="指定叫醒时刻"></label>
+              <h2>休息时听什么</h2>
+              <div id="nap-content" class="segments">
+                <button value="soundscape">自然声景</button><button value="course">放松短课</button>
+                <button value="meditation">轻音乐</button><button value="quiet">安静计时</button>
+              </div>
+              <label class="choice"><input type="checkbox" id="buzz-only">到点只振动</label>
+            </fieldset>
+            <p class="subtle small">网页试用时请保持页面亮屏。重要行程请另设系统闹钟。</p>
+          </section>
         </div>
         <details class="options-card">
           <summary>睡前想放松</summary>
@@ -111,42 +108,49 @@
         </details>
       </section>
       <section id="dream" aria-labelledby="dream-title" hidden>
-        <div class="page-heading">
+        <div class="page-heading section-title">
           <h1 id="dream-title">梦记</h1>
-          <p class="subtle">刚醒就记下原话。想写成故事，等有空再整理。</p>
+          <button class="button outline" id="dream-new">＋ 新的梦</button>
         </div>
-        <div class="content-grid">
+        <div class="content-grid diary-view">
           <section class="card dream-card" aria-labelledby="dream-original-title">
-            <div class="section-title"><h2 id="dream-original-title">记下梦的原话</h2></div>
-            <div class="actions">
-              <button class="button primary" id="dream-record" type="button">录一段梦话</button>
-              <button class="button outline" id="import-dream" type="button">导入机身演示梦记</button>
-            </div>
-            <p id="dream-voice-status" class="subtle small" role="status">录音只保存在此浏览器。</p>
-            <div id="dream-voice" class="voice-entry" hidden>
-              <audio id="dream-audio" controls preload="metadata" aria-label="梦记原声"></audio>
-              <span id="dream-recorded-at" class="small subtle"></span>
-              <button class="button outline" id="dream-delete-voice" type="button">删除录音</button>
-            </div>
+            <div class="section-title"><h2 id="dream-original-title">记下刚才的梦</h2><span id="dream-date" class="small subtle"></span></div>
+            <button class="capture" id="dream-record" type="button">录下原声</button>
+            <p id="dream-voice-status" class="subtle small" role="status">原声只保存在当前浏览器，可以分段补录。</p>
+            <div id="dream-voice"></div>
             <label class="field" for="dream-text">还记得哪些片段？</label>
             <textarea id="dream-text" maxlength="6000" rows="6" placeholder="一句话、一个画面，或刚醒时的感觉。"></textarea>
+            <div id="moods" class="segments">
+              <button>平静</button><button>开心</button><button>惊奇</button><button>紧张</button>
+            </div>
+            <div class="section-title diary-tools">
+              <button id="import-dream" type="button">试试示例梦境</button>
+              <button id="dream-delete">删除本篇</button>
+            </div>
             <p id="dream-save" class="subtle small" role="status"></p>
           </section>
+          <div class="diary-side">
           <section class="card dream-card" aria-labelledby="dream-creation-title">
             <h2 id="dream-creation-title">把梦写成故事</h2>
             <p class="subtle small" id="dream-creation-note">原稿单独保留。AI 补写的情节会标出，可以再改。</p>
-            <label class="field" for="dream-style">创作风格</label>
-            <select id="dream-style">
-              <option value="novel">小说</option><option value="essay">散文</option><option value="film">电影分镜</option>
-            </select>
+            <div id="dream-style" class="segments">
+              <button value="novel">小说</button><button value="essay">散文</button><button value="film">电影分镜</button>
+            </div>
             <label class="choice" id="dream-model-option"><input id="dream-consent" type="checkbox">允许把这条文字原稿发送给模型</label>
             <button class="button outline" id="dream-create" type="button">生成可编辑草稿</button>
             <p id="dream-message" class="small" role="status"></p>
             <div id="draft-block" hidden>
               <label class="field" for="draft-text">可编辑草稿</label>
               <textarea id="draft-text" rows="7"></textarea>
+              <button class="button outline" id="copy-story">复制这一稿</button>
             </div>
           </section>
+          <section class="card">
+            <h2>梦记簿</h2>
+            <input type="search" id="dream-search" aria-label="搜索梦记" placeholder="搜索原文、心情或日期">
+            <div id="dream-list"></div>
+          </section>
+          </div>
         </div>
       </section>
       <section id="night" aria-labelledby="night-title" hidden>
@@ -197,7 +201,7 @@
     </main>
     <div class="footer">
       <a class="button outline" href="https://github.com/daozhu166/bedside-sleep-companion/releases/latest/download/Bedside-Companion.apk">下载安卓测试版 · 手机真实录音</a>
-      <footer id="preview-footer" class="footer">床头睡眠伴侣 · V0.11 互动预览</footer>
+      <footer id="preview-footer" class="footer">床头睡眠伴侣 · V0.12 互动预览</footer>
     </div>
   </div>
 

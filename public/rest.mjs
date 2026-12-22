@@ -10,8 +10,8 @@ const tracks = {
 
 const guideNames = {bedtime: '睡前放松', resleep: '轻声陪伴', meditation: '静坐音乐', sheep: '轻轻数羊'};
 const wakeChoices = ['resleep', 'meditation', 'sheep'];
-const minutesChoices = ['10', '20', '30'];
-const contentChoices = ['soundscape', 'course', 'quiet'];
+const minutesChoices = ['10', '15', '20', '30'];
+const contentChoices = ['soundscape', 'course', 'quiet', 'meditation'];
 
 function clockText(remaining) {
   const seconds = Math.ceil(Math.max(0, remaining) / 1000);
@@ -39,9 +39,13 @@ export function initRest({beforeAudio, load, save}) {
   const wakePreference = load('wake-preference', 'resleep');
   if (wakeChoices.includes(wakePreference)) controls.guidePreference.value = wakePreference;
   const preference = load('nap-preference', {});
-  if (minutesChoices.includes(preference.minutes)) controls.minutes.value = preference.minutes;
-  if (contentChoices.includes(preference.content)) controls.content.value = preference.content;
-
+  let minutes = minutesChoices.includes(preference.minutes) ? preference.minutes : '20';
+  let content = contentChoices.includes(preference.content) ? preference.content : 'soundscape';
+  const at = el('nap-at');
+  const buzz = el('buzz-only');
+  buzz.disabled = !navigator.vibrate;
+  buzz.checked = !buzz.disabled && preference.buzz;
+  if (buzz.disabled) buzz.parentNode.append('（浏览器不支持）');
   const audio = new Audio();
   let playback = null;
   let nap = null;
@@ -90,7 +94,7 @@ export function initRest({beforeAudio, load, save}) {
 
   function playGuide(track) {
     if (nap) {
-      guideStatus(track).textContent = '请先结束当前小息。';
+      guideStatus(track).textContent = '请先结束当前小憩。';
       return;
     }
     if (playback?.track === track) return;
@@ -120,23 +124,42 @@ export function initRest({beforeAudio, load, save}) {
     focus.focus();
   }
 
+  function wakeTime() {
+    const now = new Date();
+    if (!at.value) return now.getTime() + Number(minutes) * 60000;
+    const [h,m] = at.value.split(':').map(Number);
+    const target = new Date(now);
+    target.setHours(h,m,0,0);
+    if (target <= now) target.setDate(target.getDate()+1);
+    return target.getTime();
+  }
+
   function renderNap() {
-    const active = nap?.state === 'counting';
     const ringing = nap?.state === 'ringing';
-    controls.minutes.disabled = Boolean(nap);
-    controls.content.disabled = Boolean(nap);
-    controls.demo.hidden = Boolean(nap);
+    const deadline = nap?.deadline ?? wakeTime();
+    const wake = new Date(deadline).toTimeString().slice(0,5);
+    const valid = deadline - Date.now() <= 10800000;
+    for (const item of controls.minutes.children) item.setAttribute('aria-pressed', !at.value && item.value === minutes);
+    for (const item of controls.content.children) item.setAttribute('aria-pressed', item.value === content);
+    el('nap-options').disabled = Boolean(nap);
+    el('nap-caption').textContent = ringing ? '该醒来啦' : nap ? '剩余时间' : '预计叫醒时间';
+    controls.clock.textContent = nap ? clockText(deadline-Date.now()) : wake;
+    const track = controls.content.querySelector('[aria-pressed=true]').textContent;
+    el('nap-summary').textContent = !valid ? '请选择未来 3 小时内的时间' :
+      (nap ? wake+' 叫醒' : at.value ? '按时叫醒' : minutes+' 分钟')+'  ·  '+(nap?.muted ? '已静音' : track)+'  ·  '+(buzz.checked?'仅振动':'铃声提醒');
+    controls.moon.hidden = controls.demo.hidden = Boolean(nap);
+    controls.moon.disabled = !valid;
     controls.end.hidden = !nap;
-    controls.end.textContent = ringing ? '停止提醒' : '结束小憩';
-    controls.clock.hidden = !nap;
-    controls.device.classList.toggle('ringing', ringing);
-    controls.moon.setAttribute('aria-label', ringing ? '月牙键，停止提醒' : active ?
-      '月牙键，小憩计时中' : '月牙键，开始小憩');
+    el('nap-more').hidden = !nap || nap.demo || Boolean(at.value) || deadline-Date.now()>10500000;
+    el('nap-mute').hidden = !nap || ringing || content === 'quiet' || nap.muted;
+    controls.end.textContent = ringing ? '我醒了，停止提醒' : '结束小憩';
+    controls.device.classList.toggle('ringing',ringing);
   }
 
   function finishNap(message) {
-    if (!nap) return;
     clearTimeout(tickTimer);
+    if (!nap.demo) at.value = '';
+    if (navigator.vibrate) navigator.vibrate(0);
     nap = null;
     stopAudio();
     renderNap();
@@ -146,38 +169,42 @@ export function initRest({beforeAudio, load, save}) {
 
   function updateClock() {
     clearTimeout(tickTimer);
-    if (nap?.state !== 'counting') return;
-    const remaining = nap.deadline - Date.now();
-    const text = clockText(remaining);
-    if (controls.clock.textContent !== text) controls.clock.textContent = text;
-    if (remaining > 0) {
-      tickTimer = setTimeout(updateClock, Math.min(250, remaining));
+    if (!nap) { renderNap(); return; }
+    if (nap.state === 'ringing') {
+      tickTimer = setTimeout(() => finishNap('本次小憩已结束。'), Math.max(0,nap.stopAt-Date.now()));
       return;
     }
-
+    const remaining = nap.deadline - Date.now();
+    controls.clock.textContent = clockText(remaining);
+    if (remaining > 0) {
+      tickTimer = setTimeout(updateClock,Math.min(250,remaining));
+      return;
+    }
     nap.state = 'ringing';
+    nap.stopAt = Date.now()+20000;
+    stopAudio();
     renderNap();
-    controls.status.textContent = '时间到。主机振动演示，正在播放到点提醒。';
-    playTrack('alert', () => {
-      controls.status.textContent = '时间到。主机振动演示，浏览器未能播放提醒音。';
-    });
+    const vibrating = navigator.vibrate?.([350,250,450,800,400]);
+    controls.status.textContent = '小憩时间到了。';
+    if (buzz.checked && !vibrating) controls.status.textContent = '时间到，浏览器未能振动。';
+    if (!buzz.checked) {
+      playTrack('alert', () => { controls.status.textContent = '时间到，浏览器无法播放铃声。'; });
+      audio.loop = true;
+    }
+    updateClock();
   }
 
   function startNap(demo) {
     if (nap) return;
-    const {value: minutes} = controls.minutes;
-    const {value: content} = controls.content;
-    if (!minutesChoices.includes(minutes) || !contentChoices.includes(content)) return;
-    const duration = demo ? 10000 : Number(minutes) * 60000;
-    nap = {state: 'counting', deadline: Date.now() + duration};
-    controls.guideStatus.textContent = '';
-    controls.bedtimeStatus.textContent = '';
+    const deadline = demo ? Date.now()+10000 : wakeTime();
+    if (deadline-Date.now()>10800000) {renderNap();return;}
+    nap = {state:'counting',deadline,demo};
+    controls.guideStatus.textContent = controls.bedtimeStatus.textContent = '';
+    controls.status.textContent = demo ? '正在体验 10 秒提醒' : '';
+    stopAudio();
     renderNap();
-    controls.status.textContent = demo ? '正在演示 10 秒倒计时。' : '已开始 ' + minutes + ' 分钟小憩。';
-    if (content === 'quiet') {
-      stopAudio();
-    } else {
-      playTrack(content, () => { controls.status.textContent = '内容暂时无法播放，倒计时继续。'; });
+    if (content !== 'quiet') {
+      playTrack(content, () => { controls.status.textContent = '音频暂时无法播放，计时继续。'; });
     }
     updateClock();
   }
@@ -201,17 +228,36 @@ export function initRest({beforeAudio, load, save}) {
   }
   controls.guideStop.addEventListener('click', () => stopGuide(el('rest-resleep')));
   controls.bedtimeStop.addEventListener('click', () => stopGuide(el('rest-bedtime')));
-  controls.moon.addEventListener('click', () => {
-    if (nap?.state === 'ringing') finishNap('提醒已停止。');
-    else if (!nap) startNap(false);
+  controls.moon.addEventListener('click',()=>startNap(false));
+  controls.demo.addEventListener('click',()=>startNap(true));
+  controls.end.addEventListener('click',()=>finishNap('小憩已结束。'));
+  el('nap-mute').addEventListener('click',()=>{
+    stopAudio();
+    nap.muted = true;
+    renderNap();
   });
-  controls.demo.addEventListener('click', () => startNap(true));
-  controls.end.addEventListener('click', () => finishNap(nap?.state === 'ringing' ? '提醒已停止。' : '小憩已结束。'));
-  for (const control of [controls.minutes, controls.content]) {
-    control.addEventListener('change', () => save('nap-preference', {
-      minutes: controls.minutes.value, content: controls.content.value,
-    }));
+  el('nap-more').addEventListener('click',()=>{
+    if (nap.state === 'ringing') {
+      stopAudio();
+      navigator.vibrate?.(0);
+      nap.muted=true;
+      nap.deadline=Date.now();
+      nap.state='counting';
+    }
+    nap.deadline+=300000;
+    controls.status.textContent='已延长 5 分钟';
+    renderNap();
+    updateClock();
+  });
+  function remember() {
+    save('nap-preference',{minutes,content,buzz:buzz.checked});
+    controls.status.textContent='';
+    renderNap();
   }
+  for (const item of controls.minutes.children) item.onclick=()=>{ minutes=item.value; at.value=''; remember(); };
+  for (const item of controls.content.children) item.onclick=()=>{ content=item.value; remember(); };
+  buzz.onchange=at.onchange=remember;
+  setInterval(()=>{ if(!nap) renderNap(); },10000);
   document.addEventListener('visibilitychange', updateClock);
   window.addEventListener('pageshow', updateClock);
   renderNap();

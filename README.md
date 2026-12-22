@@ -1,5 +1,7 @@
 # 床头睡眠伴侣
 
+[V0.12 小憩和梦记对标及试用](./V0.12_小憩与梦记对标和试用.md) · [小憩演示](https://daozhu166.github.io/bedside-sleep-companion/#rest) · [梦记演示](https://daozhu166.github.io/bedside-sleep-companion/#dream)
+
 **Android 个人测试版** 支持手机分段录音、离线声音分类、原声回放、个人症状反馈、复睡、小憩和梦记。 [下载 APK](https://github.com/daozhu166/bedside-sleep-companion/releases/latest/download/Bedside-Companion.apk) · [安装与试用说明](android/INSTALL.md)
 
 安卓构建使用 JDK 17、Android SDK 35 与 Gradle 8.9。进入 android 目录，执行 `bash prepare.sh` 下载并校验 YAMNet 模型，再执行 `gradle testDebugUnitTest assembleDebug`。开发构建与发布构建签名不同，请使用独立测试设备。
@@ -23,6 +25,6 @@ node --test
 
 从 `main` 创建开发分支，修改后打开 Pull Request。GitHub Actions 会在每次推送和 Pull Request 上运行 `node --test`。在仓库的 **Actions → Test** 查看结果，也可以在该页手动运行工作流。
 
-每次修改完成后更新 `package.json` 中的版本号。推送到 `main` 后，工作流会测试、部署、核对上线提交，再创建对应的 GitHub Release。 [版本记录](https://github.com/daozhu166/bedside-sleep-companion/releases)
+每次修改完成后更新 `package.json` 中的版本号。推送到 `main` 后，工作流会测试、部署、核对上线提交，构建安卓应用并创建 Release 草稿。核对构建产物、在本机签名并验证与上版签名一致，上传 APK 和 SHA-256 后发布。 [版本记录](https://github.com/daozhu166/bedside-sleep-companion/releases)
 
 功能的设计依据见 [V0.9 四项功能调研与设计](./V0.9_四项功能调研与设计.md)。

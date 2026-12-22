@@ -72,33 +72,14 @@ jobs:
   release-version:
     needs: [verify-demo, android]
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 4
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v6.0.2
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6.4.0
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: unsigned
-          path: unsigned
-      - name: Sign and verify the Android package
-        env:
-          BEDSIDE_ANDROID_TEST_P12: ${{ secrets.BEDSIDE_ANDROID_TEST_P12 }}
-          BEDSIDE_ANDROID_TEST_PASSWORD: ${{ secrets.BEDSIDE_ANDROID_TEST_PASSWORD }}
-        run: bash android/sign.sh
-      - uses: actions/upload-artifact@v4
-        if: hashFiles('recovery/*') != ''
-        with:
-          name: encrypted-recovery
-          path: recovery/
-          retention-days: 7
-      - name: Publish the verified version
+      - name: Prepare a version for the locally signed APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -106,4 +87,4 @@ jobs:
           if gh release view "$tag" --json tagName --jq .tagName; then
             exit 0
           fi
-          gh release create "$tag" Bedside-Companion.apk Bedside-Companion.apk.sha256 --target "$GITHUB_SHA" --title "床头睡眠伴侣 $tag" --notes-file android/INSTALL.md
+          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "床头睡眠伴侣 $tag" --notes-file android/INSTALL.md
